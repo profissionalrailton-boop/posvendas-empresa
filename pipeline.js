@@ -117,11 +117,19 @@ function ppQtdFiltros() {
   return n;
 }
 
+// telefone para busca: sem 55 e sem o 9 do celular (no banco tem número com e sem o 9; o vendedor digita de qualquer jeito)
+function ppTelBusca(d, digitado) {
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3);
+  else if (digitado && d.length === 9 && d[0] === "9") d = d.slice(1); // digitou sem DDD
+  return d;
+}
+
 // filtros comuns (quadro e reciclagem)
 function ppVisiveis(lista) {
   const f = ppFiltro;
   const b = f.busca.trim().toLowerCase();
-  const bDig = ppTelDigitos(b);
+  const bDig = ppTelDigitos(b), bTel = ppTelBusca(bDig, true);
   const de = f.criadoDe ? new Date(f.criadoDe + "T00:00:00-03:00").getTime() : -Infinity;
   const ate = f.criadoAte ? new Date(f.criadoAte + "T23:59:59-03:00").getTime() : Infinity;
   const min = f.paradoMin === "" ? 0 : Number(f.paradoMin);
@@ -129,7 +137,7 @@ function ppVisiveis(lista) {
     const criado = new Date(x.criado_em).getTime();
     return (!f.vendedor || (f.vendedor === "—" ? !x.vendedor : x.vendedor === f.vendedor)) &&
       (!f.etiqueta || (pp.cardEtiq.get(x.id) || new Set()).has(Number(f.etiqueta))) &&
-      (!b || (x.nome || "").toLowerCase().includes(b) || (bDig.length >= 4 && ppTelDigitos(x.telefone).includes(bDig))) &&
+      (!b || (x.nome || "").toLowerCase().includes(b) || (bDig.length >= 4 && (ppTelDigitos(x.telefone).includes(bDig) || ppTelBusca(ppTelDigitos(x.telefone)).includes(bTel)))) &&
       criado >= de && criado <= ate &&
       (!min || ppParado(x) >= min);
   });
@@ -167,7 +175,7 @@ function ppPainelFiltros(raiz) {
 // lupa: busca rápida por nome ou telefone, sempre visível na barra (vale para o quadro e para Distribuir)
 function ppCampoBusca(raiz) {
   const f = ppFiltro;
-  const busca = el("input", { type: "search", class: "ap-input pp-busca", placeholder: "Buscar cliente…", value: f.busca, "aria-label": "Buscar cliente por nome ou telefone", autocomplete: "off", enterkeyhint: "search" });
+  const busca = el("input", { type: "search", class: "ap-input pp-busca", placeholder: "Nome ou telefone…", value: f.busca, "aria-label": "Buscar cliente por nome ou telefone", autocomplete: "off", enterkeyhint: "search" });
   let t = null;
   busca.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => {
     f.busca = busca.value; const pos = busca.selectionStart; desenharPipeline(raiz);
