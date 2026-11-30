@@ -421,6 +421,8 @@ function ppAbrirCard(c) {
     if (v === "hist") centro.appendChild(hist);
     if (v === "editar") centro.appendChild(ppFormCard(c, () => { fechar(); carregarPipeline(); }));
     Object.entries(botoesVista).forEach(([k, b]) => b.classList.toggle("sel", k === v));
+    // celular: a conversa fica embaixo das ações → leva a tela até ela
+    if (centro.isConnected && window.matchMedia("(max-width: 720px)").matches) centro.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const acao = (k, ic, txt, onclick, cls) => {

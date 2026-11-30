@@ -1567,10 +1567,30 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .pp-cm-rodape { display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--border); align-items: center; }
 .pp-cm-rodape .btn { flex: 1; }
 @media (max-width: 720px) {
-  .pp-cm-corpo { grid-template-columns: 1fr; overflow-y: auto; }
-  .pp-cm-esq { overflow: visible; }
-  .pp-cm-centro { min-height: 240px; overflow: visible; }
+  /* celular: o card ocupa a tela toda e rola inteiro; as linhas do grid crescem com o conteúdo (antes encolhiam e a
+     coluna de ações ficava por cima dos comentários) */
+  .modal-box.pp-cm { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; }
+  .pp-cm-cab { position: relative; gap: 10px; padding: 12px 54px 12px 14px; }
+  .pp-cm-bem { width: 40px; height: 40px; font-size: 22px; border-radius: 10px; }
+  .pp-cm-titulo { flex: 1 1 calc(100% - 60px); }
+  .pp-cm-nome strong { font-size: 17px; }
+  .pp-cm-datas { flex-direction: row; flex-wrap: wrap; gap: 4px 10px; }
+  .pp-cm-fechar { position: absolute; top: 12px; right: 12px; }
+  .pp-cm-corpo { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; padding: 12px; gap: 12px; }
+  .pp-cm-esq { overflow: visible; min-height: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .pp-cm-esq > * { min-width: 0; }
+  .pp-cm-esq > .pp-cm-caixa { grid-column: 1 / -1; }
+  .pp-cm-acao { padding: 10px; font-size: 13px; }
+  .pp-cm-centro { min-height: 0; overflow: visible; padding: 10px 12px; }
   .pp-cm-valor { font-size: 18px; }
+  .pp-cm-rodape { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .pp-coment-novo { flex-wrap: wrap; }
+  .pp-coment-novo .pp-coment-txt { flex: 1 1 100%; }
+  .pp-coment-novo .btn { margin-left: auto; }
+  /* quadro: uma coluna inteira por tela, deslizando para o lado (a regra de 270px acima vencia a de 88%) */
+  .pp-quadro { grid-auto-columns: calc(100vw - 64px); scroll-snap-type: x mandatory; }
+  .pp-vistas .pp-sel-vend { min-width: 0; width: 100%; }
+  .pp-vend-wrap { margin-left: 0; flex: 1 1 100%; }
 }
 /* Pipeline: distribuição de leads novos */
 .pp-dist-wrap { overflow-x: auto; }
