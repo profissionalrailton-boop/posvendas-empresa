@@ -723,7 +723,7 @@ function ppModalRedistribuir(raiz) {
   const explica = nAtiv && nPerd ? ` Em “Manter a etapa”, os ${nPerd} perdidos/da reciclagem vão para Oportunidade.` : "";
   const erro = el("div", { class: "auth-error hidden" });
   const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, "↪ Redistribuir");
-  const fechar = dcModal(`Redistribuir ${sel.length} lead(s)`, `Escolha a etapa e um ou mais vendedores — os leads são divididos por igual.${explica}`, [el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Para qual etapa"), destinos]), el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Vendedores"), grade]), erro, ok]);
+  const fechar = dcModal(`Redistribuir ${sel.length} lead(s)`, `Escolha a etapa e um ou mais vendedores — os leads são divididos por igual e nunca voltam para quem já estava com eles.${explica}`, [el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Para qual etapa"), destinos]), el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Vendedores"), grade]), erro, ok]);
   ok.addEventListener("click", async () => {
     if (!escolhidos.size) { erro.textContent = "Escolha pelo menos um vendedor."; erro.classList.remove("hidden"); return; }
     ok.disabled = true;
@@ -732,7 +732,8 @@ function ppModalRedistribuir(raiz) {
     if (error) { ok.disabled = false; erro.textContent = "Não foi possível redistribuir: " + error.message; erro.classList.remove("hidden"); return; }
     fechar();
     ppRecSel.clear();
-    showToast(`${data} lead(s) redistribuído(s) para ${[...escolhidos].map(dcPrimeiro).join(", ")}.`);
+    const fora = cards.length - data; // sql/056: nunca volta para quem já estava com o lead / perdeu
+    showToast(`${data} lead(s) redistribuído(s) para ${[...escolhidos].map(dcPrimeiro).join(", ")}.` + (fora > 0 ? ` ${fora} ficou(aram) como estava(m): o único vendedor escolhido era o mesmo que já tinha o lead.` : ""));
     carregarPipeline();
   });
 }
