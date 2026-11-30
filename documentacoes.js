@@ -132,11 +132,11 @@ function desenharDocumentacoes(raiz) {
   raiz.appendChild(el("div", { class: "dd-periodo", role: "tablist", "aria-label": "Período" }, periodos.map(([k, t]) =>
     el("button", { type: "button", role: "tab", "aria-selected": String(ddPeriodo === k), class: "dd-periodo-bt" + (ddPeriodo === k ? " sel" : ""), onclick: () => { ddPeriodo = k; desenharDocumentacoes(raiz); } }, t))));
   raiz.appendChild(el("div", { class: "dc-kpis" }, [
-    dcKpi("📄", "Documentações", String(geral.total)),
+    // total do período + quantas ainda estão em aberto (não viraram venda e o cliente não desistiu)
+    dcKpi("📄", "Documentações · em aberto", geral.total ? `${geral.total} · ${doPeriodo.filter((x) => !x.venda_id && !x.desistiu).length} em aberto` : "0"),
     dcKpi("🤝", "Viraram venda", geral.total ? `${geral.fechadas} · ${ddPct(geral.conversao)}` : "—"),
     dcKpi("⏱", "Tempo médio até fechar", ddMediaTxt(geral.media)),
     dcKpi("📍", "Metade fecha em até", geral.mediana === null ? "—" : ddDias(geral.mediana)),
-    dcKpi("📂", "Em aberto / pegas", geral.total ? `${doPeriodo.filter((x) => x.vendedor && !x.venda_id && !x.desistiu).length}/${doPeriodo.filter((x) => x.vendedor).length}` : "—"),
   ]));
 
   // por vendedor
@@ -469,7 +469,7 @@ function desenharMinhasDocs(raiz) {
   raiz.appendChild(el("div", { class: "dd-periodo", role: "tablist", "aria-label": "Período" }, periodos.map(([k, t]) =>
     el("button", { type: "button", role: "tab", "aria-selected": String(ddPeriodo === k), class: "dd-periodo-bt" + (ddPeriodo === k ? " sel" : ""), onclick: () => { ddPeriodo = k; desenharMinhasDocs(raiz); } }, t))));
   raiz.appendChild(el("div", { class: "dc-kpis" }, [
-    dcKpi("📄", "Documentações", String(r.total)),
+    dcKpi("📄", "Documentações · em aberto", r.total ? `${r.total} · ${doPeriodo.filter((x) => !x.venda_id && !x.desistiu).length} em aberto` : "0"),
     dcKpi("🤝", "Viraram venda", r.total ? `${r.fechadas} · ${ddPct(r.conversao)}` : "—"),
     dcKpi("⏱", "Tempo médio até fechar", ddMediaTxt(r.media)),
     dcKpi("📂", "Em aberto / pegas (todas)", mdDados.length ? `${abertas.length}/${mdDados.length}` : "—"),
