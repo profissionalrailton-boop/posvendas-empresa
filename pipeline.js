@@ -97,6 +97,8 @@ function desenharPipelineEmBreve(raiz) {
 const PIPE_EMOJI_BEM = { "Imóvel": "🏠", "Automóvel": "🚗", "Moto": "🏍️", "Pesados": "🚚", "Serviços": "🛠️", "Outro": "📦" };
 const ppEmojiBem = (t) => PIPE_EMOJI_BEM[t] || "❔";
 // dias sem atividade (mudança de etapa, comentário ou troca de vendedor zeram)
+// quando o lead chegou para o vendedor: criado ou redistribuído (sql/057), o que for mais recente
+const ppChegou = (x) => Math.max(new Date(x.criado_em).getTime() || 0, x.distribuido_em ? new Date(x.distribuido_em).getTime() : 0);
 const ppParado = (x) => ppDiasDesde(x.atividade_em || x.etapa_desde);
 
 // opções de etapa: Reciclagem só para o dono (ou se o card já está lá); Perdido só aparece se o card já está perdido
@@ -264,7 +266,7 @@ function desenharPipeline(raiz) {
   }
   const quadro = el("div", { class: "pp-quadro" });
   PIPE_ETAPAS.forEach((etapa) => {
-    const lista = ppVisiveis(pp.cards.filter((x) => x.etapa === etapa.id)).sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em)); // mais novos em cima
+    const lista = ppVisiveis(pp.cards.filter((x) => x.etapa === etapa.id)).sort((a, b) => ppChegou(b) - ppChegou(a)); // mais novos em cima (criado ou redistribuído)
     const soma = lista.reduce((a, x) => a + (Number(x.valor_credito) || 0), 0);
     const corpo = el("div", { class: "pp-col-corpo" }, lista.length ? lista.map((x) => ppCartao(x)) : [el("p", { class: "pp-col-vazia" }, "Solte um card aqui")]);
     const col = el("section", { class: `pp-col pp-col-${etapa.id}`, "aria-label": etapa.nome }, [
