@@ -1,8 +1,9 @@
 // Negócios › Pipeline — quadro de negócios (substituto do quadro do CRM). Banco: sql/041_pipeline.sql.
 // Acesso (sql/043): o dono vê tudo; vendedor em pipe_liberados vê/mexe só nos próprios cards; os outros veem "em breve".
-// Etapas na ordem do funil (Reciclagem é a 1ª coluna: leads para retrabalho). A aba Distribuir marca vários e redistribui em lote.
+// Etapas na ordem do funil. Reciclagem (1ª coluna) = leads que a GESTÃO coloca para follow-up; "Perdeu" manda o card
+// para a etapa oculta "perdido" (some do quadro; sql/054). A aba Distribuir (dono) marca vários e redistribui em lote.
 const PIPE_ETAPAS = [
-  { id: "reciclagem", nome: "Reciclagem", dica: "Leads para retrabalho" },
+  { id: "reciclagem", nome: "Reciclagem", dica: "Leads para follow-up (a gestão coloca aqui)" },
   { id: "oportunidade", nome: "Oportunidade", dica: "Lead novo" },
   { id: "contato", nome: "1º contato", dica: "Conseguiu falar com o lead" },
   { id: "agendamento", nome: "Agendamento", dica: "Reunião marcada" },
@@ -11,7 +12,7 @@ const PIPE_ETAPAS = [
   { id: "negociacao", nome: "Em negociação", dica: "Documentação entregue, mas demorando a fechar" },
   { id: "fechado", nome: "Fechado", dica: "Venda feita" },
 ];
-const PIPE_NOME_ETAPA = { reciclagem: "Reciclagem", ...Object.fromEntries(PIPE_ETAPAS.map((e) => [e.id, e.nome])) };
+const PIPE_NOME_ETAPA = { perdido: "Perdido", reciclagem: "Reciclagem", ...Object.fromEntries(PIPE_ETAPAS.map((e) => [e.id, e.nome])) };
 const PIPE_MOTIVOS = ["Não respondeu às 3 tentativas", "Sumiu sem proposta", "Sumiu com proposta", "Curioso", "Já comprou", "Sem entrada", "Não quer consórcio", "Quer à vista", "Número errado", "Outro"]; // mesmos do Convex
 const PIPE_TIPOS = ["Imóvel", "Automóvel", "Moto", "Pesados", "Serviços", "Outro"];
 const PIPE_CORES = ["#111827", "#dc2626", "#ea580c", "#ca8a04", "#65a30d", "#059669", "#0891b2", "#2563eb", "#7c3aed", "#db2777"];
@@ -98,6 +99,13 @@ const ppEmojiBem = (t) => PIPE_EMOJI_BEM[t] || "❔";
 // dias sem atividade (mudança de etapa, comentário ou troca de vendedor zeram)
 const ppParado = (x) => ppDiasDesde(x.atividade_em || x.etapa_desde);
 
+// opções de etapa: Reciclagem só para o dono (ou se o card já está lá); Perdido só aparece se o card já está perdido
+const ppOpcoesEtapa = (atual) => [
+  ...(atual === "perdido" ? [el("option", { value: "perdido" }, "Perdido")] : []),
+  ...PIPE_ETAPAS.filter((e) => e.id !== "reciclagem" || ppDono() || atual === "reciclagem").map((e) => el("option", { value: e.id }, e.nome)),
+];
+const PP_SO_GESTAO_REC = "A Reciclagem é preenchida pela gestão. Se o lead foi perdido, use “Perdeu” no card.";
+
 function ppFiltrosVazios() {
   return { vendedor: "", etiqueta: "", busca: "", criadoDe: "", criadoAte: "", paradoMin: "", status: "perdidos", etapas: new Set(), motivos: new Set() };
 }
@@ -140,7 +148,7 @@ function ppPainelFiltros(raiz) {
     onclick: () => { conjunto.has(v) ? conjunto.delete(v) : conjunto.add(v); redesenhar(); } }, txt)));
 
   const rec = ppVista === "reciclagem";
-  const motivosExistentes = [...new Set(pp.cards.filter((x) => x.etapa === "reciclagem").map((x) => x.perdido_motivo || "Sem motivo"))];
+  const motivosExistentes = [...new Set(pp.cards.filter(ppComMotivo).map((x) => x.perdido_motivo || "Sem motivo"))];
   return el("div", { class: "pp-filtros-painel" }, [
     el("div", { class: "pp-filtros-grade" }, [
       campo("Buscar", busca),
@@ -149,10 +157,10 @@ function ppPainelFiltros(raiz) {
       campo("Criado de", data(f.criadoDe, (v) => (f.criadoDe = v), "Criado a partir de")),
       campo("Criado até", data(f.criadoAte, (v) => (f.criadoAte = v), "Criado até")),
     ]),
-    rec ? campo("Situação", el("div", { class: "pp-motivos" }, [["perdidos", "♻ Reciclagem"], ["ativos", "Outras etapas"], ["todos", "Todas as etapas"]].map(([v, txt]) =>
+    rec ? campo("Situação", el("div", { class: "pp-motivos" }, [["perdidos", "✕ Perdidos"], ["reciclagem", "♻ Reciclagem"], ["ativos", "Outras etapas"], ["todos", "Todas as etapas"]].map(([v, txt]) =>
       el("button", { type: "button", class: "pp-motivo" + (f.status === v ? " sel" : ""), "aria-pressed": String(f.status === v), onclick: () => { f.status = v; redesenhar(); } }, txt)))) : null,
-    rec && f.status !== "perdidos" ? campo("Etapa no funil", chips(PIPE_ETAPAS.filter((e) => e.id !== "fechado" && e.id !== "reciclagem").map((e) => [e.id, e.nome]), f.etapas)) : null,
-    rec && f.status !== "ativos" && motivosExistentes.length ? campo("Motivo (reciclagem)", chips(motivosExistentes.map((m) => [m, m]), f.motivos)) : null,
+    rec && (f.status === "ativos" || f.status === "todos") ? campo("Etapa no funil", chips(PIPE_ETAPAS.filter((e) => e.id !== "fechado" && e.id !== "reciclagem").map((e) => [e.id, e.nome]), f.etapas)) : null,
+    rec && f.status !== "ativos" && motivosExistentes.length ? campo("Motivo da perda", chips(motivosExistentes.map((m) => [m, m]), f.motivos)) : null,
     el("div", { class: "pp-filtros-pe" }, [
       el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { ppFiltro = ppFiltrosVazios(); redesenhar(); } }, "Limpar filtros"),
       el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => { ppFiltrosAberto = false; redesenhar(); } }, "Fechar"),
@@ -206,7 +214,7 @@ function desenharPipeline(raiz) {
   const nFiltros = ppQtdFiltros();
   raiz.appendChild(el("div", { class: "pp-barra" }, [
     el("div", { class: "dd-periodo pp-vistas", role: "tablist", "aria-label": "Visão" }, [
-      ["quadro", `Quadro (${pp.cards.length})`],
+      ["quadro", `Quadro (${pp.cards.filter((x) => x.etapa !== "perdido").length})`],
       ppDono() ? ["reciclagem", "↪ Distribuir leads"] : null,
     ].filter(Boolean).map(([k, t]) => el("button", { type: "button", role: "tab", "aria-selected": String(ppVista === k), class: "dd-periodo-bt" + (ppVista === k ? " sel" : ""),
       onclick: () => { ppVista = k; ppRecSel.clear(); desenharPipeline(raiz); } }, t)).concat(ppDono() ? [ppSelVendedor(raiz)] : [])),
@@ -238,7 +246,7 @@ function desenharPipeline(raiz) {
       const id = Number(e.dataTransfer.getData("text/plain"));
       const card = pp.cards.find((x) => x.id === id);
       if (!card || card.etapa === etapa.id) return;
-      if (etapa.id === "reciclagem") ppModalPerdeu(card); // pede o motivo
+      if (etapa.id === "reciclagem" && !ppDono()) showToast(PP_SO_GESTAO_REC);
       else if (etapa.id === "agendamento") ppModalAgendar(card); // pede data, hora e tipo da reunião
       else ppMover(card, etapa.id);
     });
@@ -317,7 +325,7 @@ function ppFormCard(x, aoSalvar) {
   const vend = el("select", { class: "ap-input" }, [el("option", { value: "" }, "Sem vendedor"), ...pp.vendedores.map((n) => el("option", { value: n }, n))]);
   if (c.vendedor && !pp.vendedores.includes(c.vendedor)) vend.appendChild(el("option", { value: c.vendedor }, c.vendedor));
   vend.value = c.vendedor || "";
-  const etapa = el("select", { class: "ap-input" }, PIPE_ETAPAS.map((e) => el("option", { value: e.id }, e.nome)));
+  const etapa = el("select", { class: "ap-input" }, ppOpcoesEtapa(c.etapa));
   etapa.value = c.etapa;
   const reuniao = campo("datetime-local", ppParaLocal(c.reuniao_em));
   const email = campo("email", c.email, { maxlength: "120", placeholder: "email@exemplo.com" });
@@ -369,7 +377,7 @@ function ppFormCard(x, aoSalvar) {
     const v = dcLerValor(valor.value);
     if (valor.value.trim() && v === null) { erro.textContent = "Valor do crédito inválido."; erro.classList.remove("hidden"); return; }
     if (etapa.value === "agendamento" && c.etapa !== "agendamento") { erro.textContent = "Para agendar, mude a etapa pelo seletor “Etapa” do card ou arraste para Agendamento (pede data e hora)."; erro.classList.remove("hidden"); return; }
-    if (etapa.value === "reciclagem" && c.etapa !== "reciclagem") { erro.textContent = "Para mandar para a reciclagem use o botão “Perdeu” (pede o motivo)."; erro.classList.remove("hidden"); return; }
+    if (etapa.value === "reciclagem" && c.etapa !== "reciclagem" && !ppDono()) { erro.textContent = PP_SO_GESTAO_REC; erro.classList.remove("hidden"); return; }
     const dados = {
       nome: nome.value.trim(), telefone: ppTelDigitos(tel.value) || null, tipo_bem: tipo.value || null, valor_credito: v,
       vendedor: vend.value || null, etapa: etapa.value, reuniao_em: ppDeLocal(reuniao.value),
@@ -430,10 +438,9 @@ function ppAbrirCard(c) {
     if (k) botoesVista[k] = b;
     return b;
   };
-  const etapa = el("select", { class: "ap-input pp-cm-etapa", "aria-label": "Mudar etapa" }, PIPE_ETAPAS.map((e) => el("option", { value: e.id }, e.nome)));
+  const etapa = el("select", { class: "ap-input pp-cm-etapa", "aria-label": "Mudar etapa" }, ppOpcoesEtapa(c.etapa));
   etapa.value = c.etapa;
   etapa.addEventListener("change", async () => {
-    if (etapa.value === "reciclagem") { fechar(); ppModalPerdeu(c); return; }
     if (etapa.value === "agendamento") { fechar(); ppModalAgendar(c); return; }
     if (await ppMover(c, etapa.value)) { fechar(); } else etapa.value = c.etapa;
   });
@@ -453,7 +460,7 @@ function ppAbrirCard(c) {
     (() => { const cx = el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Propostas em PDF"), el("small", { class: "pv-muted" }, "Carregando…")]); pdfCaixaAnexos(cx, c.id); return cx; })(),
     c.doc_id ? el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Documentação"), el("span", { class: "dd-chip ok" }, "📄 Lançada na Corrida")]) : null,
     c.vendedor ? el("div", { class: "pp-cm-caixa pp-cm-vend" }, [avatarPerfil(c.vendedor, pp.fotos.get(c.vendedor), "pp-foto"), el("span", {}, c.vendedor)]) : null,
-    c.etapa === "reciclagem" && c.perdido_motivo ? el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Motivo da perda"), el("span", { class: "dd-chip pp-rec-motivo" }, c.perdido_motivo), c.perdido_obs ? el("small", { class: "pv-muted" }, c.perdido_obs) : null]) : null,
+    (c.etapa === "perdido" || c.etapa === "reciclagem") && c.perdido_motivo ? el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Motivo da perda"), el("span", { class: "dd-chip pp-rec-motivo" }, c.perdido_motivo), c.perdido_obs ? el("small", { class: "pv-muted" }, c.perdido_obs) : null]) : null,
   ]);
 
   const cab = el("header", { class: "pp-cm-cab" }, [
@@ -476,7 +483,7 @@ function ppAbrirCard(c) {
   ]);
 
   const rodape = el("footer", { class: "pp-cm-rodape" }, [
-    c.etapa !== "reciclagem" ? el("button", { type: "button", class: "btn pp-perdeu", onclick: () => { fechar(); ppModalPerdeu(c); } }, "✕ Perdeu") : null,
+    c.etapa !== "perdido" && c.etapa !== "fechado" ? el("button", { type: "button", class: "btn pp-perdeu", onclick: () => { fechar(); ppModalPerdeu(c); } }, "✕ Perdeu") : null,
     c.etapa !== "fechado" ? el("button", { type: "button", class: "btn pp-ganhou", onclick: async () => { fechar(); await ppMover(c, "fechado"); } }, "✓ Ganhou") : null,
     ppDono() ? el("button", { type: "button", class: "icon-btn", title: "Excluir card", "aria-label": `Excluir ${c.nome}`, onclick: async () => {
       if (!confirm(`Excluir o card de ${c.nome}? Os comentários e o histórico também somem.`)) return;
@@ -576,7 +583,7 @@ async function ppCarregarConversa(c, coment, hist) {
   ]))));
 }
 
-// ---------- perdeu → reciclagem ----------
+// ---------- perdeu → etapa oculta "perdido" (some do quadro; a gestão decide se volta para follow-up) ----------
 function ppModalPerdeu(c) {
   let motivo = null;
   const grade = el("div", { class: "pp-motivos" });
@@ -587,28 +594,29 @@ function ppModalPerdeu(c) {
   pintar();
   const obs = el("textarea", { class: "ap-input", rows: "2", maxlength: "500", placeholder: "Detalhe (opcional)" });
   const erro = el("div", { class: "auth-error hidden" });
-  const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, "♻ Mandar para a reciclagem");
-  const fechar = dcModal(`Perdeu: ${c.nome}`, "Por que o lead foi perdido?", [el("div", { class: "field" }, [grade]), el("div", { class: "field" }, [obs]), erro, ok]);
+  const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, "✕ Marcar como perdido");
+  const fechar = dcModal(`Perdeu: ${c.nome}`, "Por que o lead foi perdido? O card sai do quadro.", [el("div", { class: "field" }, [grade]), el("div", { class: "field" }, [obs]), erro, ok]);
   ok.addEventListener("click", async () => {
     if (!motivo) { erro.textContent = "Escolha o motivo."; erro.classList.remove("hidden"); return; }
     ok.disabled = true;
-    const feito = await ppMover(c, "reciclagem", { perdido_motivo: motivo, perdido_obs: obs.value.trim() || null, perdido_em: new Date().toISOString(), perdido_por: c.vendedor });
+    const feito = await ppMover(c, "perdido", { perdido_motivo: motivo, perdido_obs: obs.value.trim() || null, perdido_em: new Date().toISOString(), perdido_por: c.vendedor });
     if (feito) fechar(); else ok.disabled = false;
   });
 }
 
-// ---------- reciclagem: perdidos (e, se quiser, ativos) → marcar vários e redistribuir ----------
+// ---------- distribuir (dono): perdidos, reciclagem ou ativos → marcar vários e mandar para vendedores ----------
+const ppComMotivo = (x) => x.etapa === "perdido" || x.etapa === "reciclagem";
 function ppReciclagem(raiz) {
   const f = ppFiltro;
   const base = pp.cards.filter((x) => x.etapa !== "fechado" && (
-    f.status === "todos" ? true : f.status === "ativos" ? x.etapa !== "reciclagem" : x.etapa === "reciclagem"));
+    f.status === "todos" ? true : f.status === "ativos" ? !ppComMotivo(x) : f.status === "reciclagem" ? x.etapa === "reciclagem" : x.etapa === "perdido"));
   const lista = ppVisiveis(base)
-    .filter((x) => x.etapa === "reciclagem" ? (!f.motivos.size || f.motivos.has(x.perdido_motivo || "Sem motivo")) : (!f.etapas.size || f.etapas.has(x.etapa)))
+    .filter((x) => ppComMotivo(x) ? (!f.motivos.size || f.motivos.has(x.perdido_motivo || "Sem motivo")) : (!f.etapas.size || f.etapas.has(x.etapa)))
     .sort((a, b) => ppParado(b) - ppParado(a));
   [...ppRecSel].forEach((id) => { if (!lista.some((x) => x.id === id)) ppRecSel.delete(id); });
   const wrap = el("section", { class: "dd-bloco pp-rec" });
 
-  const rotulo = f.status === "ativos" ? "leads de outras etapas" : f.status === "todos" ? "leads" : "leads na reciclagem";
+  const rotulo = f.status === "ativos" ? "leads de outras etapas" : f.status === "todos" ? "leads" : f.status === "reciclagem" ? "leads na reciclagem" : "leads perdidos";
   const todos = lista.length && lista.every((x) => ppRecSel.has(x.id));
   wrap.appendChild(el("div", { class: "pp-rec-barra" }, [
     el("label", { class: "pp-check" }, [
@@ -620,12 +628,12 @@ function ppReciclagem(raiz) {
 
   if (!lista.length) {
     wrap.appendChild(el("p", { class: "px-vazio" }, f.status === "perdidos" && !base.length
-      ? "Nenhum lead na reciclagem. Para redistribuir leads de outras etapas, abra Filtros › Situação › Outras etapas."
+      ? "Nenhum lead perdido. Para ver a Reciclagem ou outras etapas, abra Filtros › Situação."
       : "Nenhum lead com esses filtros."));
     return wrap;
   }
   wrap.appendChild(el("ul", { class: "pp-rec-lista" }, lista.map((x) => {
-    const perdido = x.etapa === "reciclagem";
+    const perdido = x.etapa === "perdido";
     return el("li", { class: ppRecSel.has(x.id) ? "sel" : "" }, [
       el("input", { type: "checkbox", checked: ppRecSel.has(x.id) ? "" : null, "aria-label": `Selecionar ${x.nome}`, onchange: (e) => { e.target.checked ? ppRecSel.add(x.id) : ppRecSel.delete(x.id); desenharPipeline(raiz); } }),
       el("span", { class: "pp-rec-bem", "aria-hidden": "true" }, ppEmojiBem(x.tipo_bem)),
@@ -646,7 +654,15 @@ function ppReciclagem(raiz) {
 
 function ppModalRedistribuir(raiz) {
   const sel = pp.cards.filter((x) => ppRecSel.has(x.id));
-  const nPerd = sel.filter((x) => x.etapa === "reciclagem").length, nAtiv = sel.length - nPerd;
+  const nPerd = sel.filter(ppComMotivo).length, nAtiv = sel.length - nPerd;
+  let destino = "reciclagem";            // reciclagem | oportunidade | manter
+  const destinos = el("div", { class: "pp-motivos" });
+  const pintarDestino = () => {
+    destinos.innerHTML = "";
+    [["reciclagem", "♻ Reciclagem (follow-up)"], ["oportunidade", "Oportunidade"], ...(nAtiv ? [["manter", "Manter a etapa (só troca o vendedor)"]] : [])].forEach(([v, t]) =>
+      destinos.appendChild(el("button", { type: "button", class: "pp-motivo" + (destino === v ? " sel" : ""), "aria-pressed": String(destino === v), onclick: () => { destino = v; pintarDestino(); } }, t)));
+  };
+  pintarDestino();
   const escolhidos = new Set();
   const grade = el("div", { class: "dc-escolha" });
   const pintar = () => {
@@ -655,18 +671,15 @@ function ppModalRedistribuir(raiz) {
       onclick: () => { escolhidos.has(n) ? escolhidos.delete(n) : escolhidos.add(n); pintar(); } }, [avatarPerfil(n, pp.fotos.get(n), "dc-escolha-foto"), el("span", {}, dcPrimeiro(n))])));
   };
   pintar();
-  const explica = [
-    nPerd ? `${nPerd} da reciclagem vão para Oportunidade` : null,
-    nAtiv ? `${nAtiv} de outras etapas continuam onde estão, só troca o vendedor` : null,
-  ].filter(Boolean).join(" · ");
+  const explica = nAtiv && nPerd ? ` Em “Manter a etapa”, os ${nPerd} perdidos/da reciclagem vão para Oportunidade.` : "";
   const erro = el("div", { class: "auth-error hidden" });
   const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, "↪ Redistribuir");
-  const fechar = dcModal(`Redistribuir ${sel.length} lead(s)`, `Escolha um ou mais vendedores — os leads são divididos por igual. ${explica}.`, [el("div", { class: "field" }, [grade]), erro, ok]);
+  const fechar = dcModal(`Redistribuir ${sel.length} lead(s)`, `Escolha a etapa e um ou mais vendedores — os leads são divididos por igual.${explica}`, [el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Para qual etapa"), destinos]), el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Vendedores"), grade]), erro, ok]);
   ok.addEventListener("click", async () => {
     if (!escolhidos.size) { erro.textContent = "Escolha pelo menos um vendedor."; erro.classList.remove("hidden"); return; }
     ok.disabled = true;
     const cards = [...ppRecSel].sort(() => Math.random() - 0.5);
-    const { data, error } = await sb.rpc("pipe_redistribuir", { p_cards: cards, p_vendedores: [...escolhidos] });
+    const { data, error } = await sb.rpc("pipe_redistribuir", { p_cards: cards, p_vendedores: [...escolhidos], p_etapa: destino === "manter" ? null : destino });
     if (error) { ok.disabled = false; erro.textContent = "Não foi possível redistribuir: " + error.message; erro.classList.remove("hidden"); return; }
     fechar();
     ppRecSel.clear();
