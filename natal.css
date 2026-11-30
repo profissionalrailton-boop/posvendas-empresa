@@ -1,62 +1,63 @@
 /* Clima de Natal no sistema inteiro (html.natal — ligado pela data no <head> do index.html).
    Vale para a tela principal e também para o Administrativo e o Pós-vendas abertos dentro dela
    (sistema.js põe este arquivo e a classe "natal" dentro dos iframes, que são do mesmo endereço).
-   Vermelho vivo por fora (menu, moldura, pisca-pisca); conteúdo em cartões claros para ler bem. */
+   Vermelho vivo por fora (menu, moldura, pisca-pisca); conteúdo em grafite escuro, com destaques em vermelho. */
 
 html.natal, html.natal[data-theme] {
-  --w: 90, 12, 18;
-  --color-scheme: light;
-  --bg: #fff8f1;
+  /* conteúdo em grafite escuro (cara profissional); o vermelho fica na moldura, no menu e nos destaques */
+  --w: 255, 255, 255;
+  --color-scheme: dark;
+  --bg: #15171c;
   --bg-glow-1: rgba(225, 29, 46, 0.10);
-  --bg-glow-2: rgba(22, 163, 74, 0.10);
-  --bg-radial: #ffffff;
-  --surface: #ffffff;
-  --surface-2: rgba(200, 16, 46, 0.06);
-  --surface-hover: rgba(200, 16, 46, 0.10);
-  --border: rgba(200, 16, 46, 0.20);
-  --border-soft: rgba(200, 16, 46, 0.12);
-  --text: #2a0a0d;
-  --text-muted: #7a3a40;
-  --text-faint: #a8686e;
-  --gold-light: #e8a317;
-  --gold: #d4940f;
-  --gold-deep: #a16207;
-  --primary-light: #c8102e;
+  --bg-glow-2: rgba(22, 163, 74, 0.07);
+  --bg-radial: #1b1e24;
+  --surface: #1e2128;
+  --surface-2: rgba(255, 255, 255, 0.05);
+  --surface-hover: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-soft: rgba(255, 255, 255, 0.06);
+  --text: #f1f2f5;
+  --text-muted: #a3a8b4;
+  --text-faint: #6f7582;
+  --gold-light: #f3cf8f;
+  --gold: #d4a656;
+  --gold-deep: #a9793a;
+  --primary-light: #ff5a67;
   --primary: #e11d2e;
-  --primary-dark: #9b0f1d;
-  --accent-cyan: #16a34a;
-  --danger: #dc2626;
-  --danger-bg: rgba(220, 38, 38, 0.10);
-  --danger-text: #991b1b;
-  --success: #15803d;
-  --success-bg: rgba(22, 163, 74, 0.13);
-  --warning: #b45309;
-  --warning-bg: rgba(217, 119, 6, 0.14);
-  --due-soon: #c2410c;
-  --due-soon-bg: rgba(234, 88, 12, 0.12);
-  --accent-sapphire: #2563eb;
-  --accent-purple: #c8102e;
-  --accent-rose: #e11d48;
-  --accent-indigo: #b91c1c;
-  --accent-teal: #15803d;
-  --accent-amber: #d97706;
+  --primary-dark: #b0101f;
+  --accent-cyan: #22c55e;
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.14);
+  --danger-text: #fca5a5;
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.14);
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.14);
+  --due-soon: #fb923c;
+  --due-soon-bg: rgba(251, 146, 60, 0.16);
+  --accent-sapphire: #60a5fa;
+  --accent-purple: #ff5a67;
+  --accent-rose: #fb7185;
+  --accent-indigo: #f87171;
+  --accent-teal: #34d399;
+  --accent-amber: #fbbf24;
   --sidebar-bg: linear-gradient(180deg, #c8102e 0%, #a50d1f 60%, #7f0a18 100%);
   --sidebar-text: rgba(255, 255, 255, 0.86);
   --sidebar-text-active: #ffffff;
   --sidebar-active-bg: linear-gradient(135deg, #16a34a, #0f7a37);
-  --shadow: 0 18px 44px rgba(120, 10, 20, 0.18), 0 2px 8px rgba(120, 10, 20, 0.10);
-  --shadow-sm: 0 3px 14px rgba(120, 10, 20, 0.10);
-  --ring-hairline: inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  --glow-primary: 0 0 0 1px rgba(225, 29, 46, 0.35), 0 0 18px rgba(225, 29, 46, 0.22);
-  --toast-bg: rgba(255, 250, 244, 0.97);
-  --modal-bg: rgba(255, 250, 244, 0.98);
-  --overlay-bg: rgba(70, 6, 14, 0.55);
-  --sidebar-shadow: 12px 0 40px rgba(90, 8, 16, 0.35);
-  color-scheme: light;
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 3px 14px rgba(0, 0, 0, 0.3);
+  --ring-hairline: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --glow-primary: 0 0 0 1px rgba(225, 29, 46, 0.45), 0 0 18px rgba(225, 29, 46, 0.25);
+  --toast-bg: rgba(27, 30, 36, 0.97);
+  --modal-bg: rgba(27, 30, 36, 0.98);
+  --overlay-bg: rgba(5, 5, 8, 0.7);
+  --sidebar-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
 }
-html.natal ::selection { background: rgba(225, 29, 46, 0.25); color: #2a0a0d; }
+html.natal ::selection { background: rgba(225, 29, 46, 0.4); color: #fff; }
 
-/* ---------- tela principal: fundo vermelho com neve, conteúdo numa folha clara ---------- */
+/* ---------- tela principal: fundo vermelho com neve, conteúdo numa folha grafite ---------- */
 html.natal-shell, html.natal-shell body {
   background:
     radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.16) 0 2px, transparent 3px) 0 0 / 46px 46px,
@@ -65,9 +66,12 @@ html.natal-shell, html.natal-shell body {
   background-attachment: fixed;
 }
 html.natal-shell .sx-conteudo { box-sizing: border-box; padding: 38px 14px 14px; }
-html.natal-shell .sx-painel { inset: 38px 14px 14px; border-radius: 18px; background: #fff8f1; box-shadow: 0 10px 40px rgba(60, 0, 8, 0.35), inset 0 0 0 3px #fbd34d33; }
-html.natal-shell .sx-frame { border-radius: 18px; background: #fff8f1; box-shadow: 0 10px 40px rgba(60, 0, 8, 0.35); }
+html.natal-shell .sx-painel { inset: 38px 14px 14px; border-radius: 18px; background: #15171c; box-shadow: 0 10px 40px rgba(40, 0, 6, 0.5), inset 0 0 0 1px rgba(251, 211, 77, 0.25); }
+html.natal-shell .sx-frame { border-radius: 18px; background: #15171c; box-shadow: 0 10px 40px rgba(60, 0, 8, 0.35); }
 html.natal-shell #sx-carregando { color: #fff; }
+/* no Natal o fundo é sempre escuro: some o botão claro/escuro */
+html.natal-shell .sx-tema, html.natal-shell #theme-toggle-auth { display: none !important; }
+html.natal .dd-chip.entrada { color: #fbbf24; }
 
 /* menu lateral vermelho: textos claros */
 html.natal-shell .sx-sidebar, html.natal-shell .sx-topbar {
@@ -123,21 +127,13 @@ html.natal-shell body:not(.sx-fixo) .sx-sidebar:not(:hover)::after { content: "�
 
 /* ---------- painéis do sistema com o tema natal: cores vivas ---------- */
 html.natal .sx-painel.tema-natal { background:
-  radial-gradient(700px 300px at 100% 0, rgba(225, 29, 46, 0.10), transparent 65%),
-  radial-gradient(700px 360px at 0 100%, rgba(22, 163, 74, 0.10), transparent 65%), #fff8f1; }
-html.natal .tema-natal .px-card { border-color: rgba(200, 16, 46, 0.22); }
-html.natal .tema-natal .px-card.px-destaque { background: linear-gradient(135deg, #fff1f2, #f0fdf4); border-color: #e11d2e; box-shadow: 0 0 0 2px rgba(225, 29, 46, 0.15); }
-html.natal .tema-natal .px-progresso-barra:not(.completo), html.natal .tema-natal .px-barra { background: repeating-linear-gradient(-45deg, #e11d2e 0 10px, #ffffff 10px 16px, #16a34a 16px 26px, #ffffff 26px 32px); }
+  radial-gradient(700px 300px at 100% 0, rgba(225, 29, 46, 0.12), transparent 65%),
+  radial-gradient(700px 360px at 0 100%, rgba(22, 163, 74, 0.08), transparent 65%), #15171c; }
+html.natal .tema-natal .px-card { border-color: rgba(225, 29, 46, 0.22); }
+html.natal .tema-natal .px-card.px-destaque { background: linear-gradient(135deg, rgba(225, 29, 46, 0.16), rgba(22, 163, 74, 0.10)), var(--surface); border-color: rgba(225, 29, 46, 0.6); box-shadow: 0 0 0 1px rgba(225, 29, 46, 0.2), 0 0 24px rgba(225, 29, 46, 0.12); }
+html.natal .tema-natal .px-progresso-barra:not(.completo), html.natal .tema-natal .px-barra { background: repeating-linear-gradient(-45deg, #e11d2e 0 10px, #f8fafc 10px 16px, #16a34a 16px 26px, #f8fafc 26px 32px); }
 html.natal .btn-primary { background: linear-gradient(135deg, #e11d2e, #b0101f); border-color: #b0101f; color: #fff; }
 html.natal .btn-primary:hover { background: linear-gradient(135deg, #f0283a, #c8102e); }
 
-/* ---------- Financeiro (embutido): cores que eram para fundo escuro ganham tom mais forte no fundo claro ---------- */
-html.natal .summary-card.invested .value { color: #b45309; }
-html.natal .summary-card.invested, html.natal .summary-card.net { --accent: #d97706; }
-html.natal .summary-card.account { --accent: #1d4ed8; }
-html.natal .summary-card.account .value.positive { color: #1d4ed8; }
-html.natal .summary-card.day20 { --accent: #7c3aed; }
-html.natal .summary-card.day20 .value { color: #6d28d9; }
-html.natal .summary-card.a-receber { --accent: #0f766e; }
-html.natal .summary-card.a-receber .value, html.natal .a-receber-lista { color: #0f766e; }
+/* ---------- Financeiro (embutido): filtro ativo em vermelho ---------- */
 html.natal .day-filter .chip.active { background: linear-gradient(135deg, #e11d2e, #b0101f); border-color: #b0101f; color: #fff; }

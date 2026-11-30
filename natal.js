@@ -79,10 +79,11 @@
         const doc = f.contentDocument;
         if (!doc || !doc.documentElement || doc.getElementById("nt-css")) return;
         doc.documentElement.classList.add("natal");
+        doc.documentElement.removeAttribute("data-theme"); // Natal usa o fundo escuro
         const link = doc.createElement("link");
         link.id = "nt-css";
         link.rel = "stylesheet";
-        link.href = new URL("natal.css?v=3", location.href).href;
+        link.href = new URL("natal.css?v=4", location.href).href;
         doc.head.appendChild(link);
       } catch (e) { /* outro endereço (Radar): fica como está */ }
     };

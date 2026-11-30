@@ -136,6 +136,7 @@ function desenharDocumentacoes(raiz) {
     dcKpi("🤝", "Viraram venda", geral.total ? `${geral.fechadas} · ${ddPct(geral.conversao)}` : "—"),
     dcKpi("⏱", "Tempo médio até fechar", ddMediaTxt(geral.media)),
     dcKpi("📍", "Metade fecha em até", geral.mediana === null ? "—" : ddDias(geral.mediana)),
+    dcKpi("📂", "Em aberto / pegas", geral.total ? `${doPeriodo.filter((x) => x.vendedor && !x.venda_id && !x.desistiu).length}/${doPeriodo.filter((x) => x.vendedor).length}` : "—"),
   ]));
 
   // por vendedor
@@ -154,7 +155,7 @@ function desenharDocumentacoes(raiz) {
         el("div", { class: "dd-vend-nome" }, [el("strong", {}, nome), el("small", {}, r.total ? `${r.total} ${r.total === 1 ? "documentação" : "documentações"}` : "Nenhuma no período")]),
         el("div", { class: "dd-vend-num conv" }, [el("strong", {}, r.total ? ddPct(r.conversao) : "—"), el("small", {}, "viraram venda")]),
         el("div", { class: "dd-vend-num tempo" }, [el("strong", {}, ddMediaTxt(r.media)), el("small", {}, "até fechar")]),
-        el("div", { class: "dd-vend-num abertas" }, [el("strong", {}, String(abertas.length)), el("small", {}, "em aberto")]),
+        el("div", { class: "dd-vend-num abertas", title: `${abertas.length} em aberto de ${r.total} pegas no período` }, [el("strong", {}, r.total ? `${abertas.length}/${r.total}` : "—"), el("small", {}, "em aberto / pegas")]),
         r.total ? el("span", { class: "dd-seta", "aria-hidden": "true" }, aberto ? "▴" : "▾") : null,
       ]),
       aberto ? el("ul", { class: "dd-docs" }, lista.slice().sort((a, b) => new Date(b.em) - new Date(a.em)).map((x) => el("li", {}, [
@@ -209,12 +210,26 @@ function ddBlocoPrevisao(docs, raiz) {
   const dias = [0, 1, 2].map((n) => { const d = new Date(hoje + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); });
   const semana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const rotulo = (iso, i) => i === 0 ? "Hoje" : i === 1 ? "Amanhã" : `${semana[new Date(iso + "T12:00:00Z").getUTCDay()]}, ${ddDiaMes(iso)}`;
-  const abertas = docs.filter((x) => x.vendedor && !x.venda_id && !x.desistiu && x.previsao);
+  const entrada = docs.filter((x) => x.vendedor && !x.venda_id && !x.desistiu && x.entrada).sort((a, b) => (Number(b.valor) || 0) - (Number(a.valor) || 0));
+  const abertas = docs.filter((x) => x.vendedor && !x.venda_id && !x.desistiu && !x.entrada && x.previsao);
   const prox = abertas.filter((x) => x.previsao >= dias[0] && x.previsao <= dias[2]);
   const vencidas = abertas.filter((x) => x.previsao < hoje);
   const soma = (l) => l.reduce((a, x) => a + (Number(x.valor) || 0), 0);
   const total = soma(prox);
 
+  const itemPrev = (x, extra) => el("li", {}, [
+    avatarPerfil(x.vendedor, ddDados.fotos.get(x.vendedor), "dd-prev-foto"),
+    el("div", {}, [el("strong", {}, x.cliente || "Cliente sem nome"), el("small", {}, [dcPrimeiro(x.vendedor), x.valor ? ddMoeda.format(x.valor) : null, extra].filter(Boolean).join(" · "))]),
+  ]);
+  const colEntrada = el("div", { class: "dd-prev-dia dd-prev-entrada-col" + (entrada.length ? "" : " vazio") }, [
+    el("div", { class: "dd-prev-dia-cab" }, [
+      el("strong", {}, "💰 Levantando entrada"),
+      el("small", {}, entrada.length ? `${entrada.length} · ${ddMoeda.format(soma(entrada))}` : "nenhuma"),
+    ]),
+    entrada.length
+      ? el("ul", { class: "dd-prev-lista" }, entrada.map((x) => itemPrev(x, x.previsao ? "prev. " + ddDiaMes(x.previsao) : null)))
+      : el("p", { class: "dd-prev-nada" }, "Ninguém juntando entrada agora"),
+  ]);
   const colunas = el("div", { class: "dd-prev-dias" }, dias.map((iso, i) => {
     const doDia = prox.filter((x) => x.previsao === iso).sort((a, b) => (Number(b.valor) || 0) - (Number(a.valor) || 0));
     return el("div", { class: "dd-prev-dia" + (doDia.length ? "" : " vazio") }, [
@@ -223,13 +238,10 @@ function ddBlocoPrevisao(docs, raiz) {
         el("small", {}, doDia.length ? `${doDia.length} · ${ddMoeda.format(soma(doDia))}` : "nenhuma"),
       ]),
       doDia.length
-        ? el("ul", { class: "dd-prev-lista" }, doDia.map((x) => el("li", {}, [
-            avatarPerfil(x.vendedor, ddDados.fotos.get(x.vendedor), "dd-prev-foto"),
-            el("div", {}, [el("strong", {}, x.cliente || "Cliente sem nome"), el("small", {}, [dcPrimeiro(x.vendedor), x.valor ? ddMoeda.format(x.valor) : null].filter(Boolean).join(" · "))]),
-          ])))
+        ? el("ul", { class: "dd-prev-lista" }, doDia.map((x) => itemPrev(x)))
         : el("p", { class: "dd-prev-nada" }, "Sem previsão para este dia"),
     ]);
-  }));
+  }).concat([colEntrada]));
 
   return el("section", { class: "dd-bloco dd-prev-bloco" }, [
     el("div", { class: "dd-bloco-cab" }, [
@@ -239,6 +251,7 @@ function ddBlocoPrevisao(docs, raiz) {
     el("div", { class: "dd-prev-resumo" }, [
       el("div", {}, [el("strong", {}, String(prox.length)), el("small", {}, prox.length === 1 ? "cliente previsto" : "clientes previstos")]),
       el("div", {}, [el("strong", {}, total ? ddMoeda.format(total) : "—"), el("small", {}, "em valor de bem")]),
+      el("div", { class: "entrada" }, [el("strong", {}, String(entrada.length)), el("small", {}, "levantando entrada")]),
       vencidas.length
         ? el("div", { class: "alerta" }, [el("strong", {}, String(vencidas.length)), el("small", {}, vencidas.length === 1 ? "previsão vencida sem venda" : "previsões vencidas sem venda")])
         : null,
@@ -439,7 +452,7 @@ function desenharMinhasDocs(raiz) {
     dcKpi("📄", "Documentações", String(r.total)),
     dcKpi("🤝", "Viraram venda", r.total ? `${r.fechadas} · ${ddPct(r.conversao)}` : "—"),
     dcKpi("⏱", "Tempo médio até fechar", ddMediaTxt(r.media)),
-    dcKpi("📂", "Em aberto (todas)", String(abertas.length)),
+    dcKpi("📂", "Em aberto / pegas (todas)", mdDados.length ? `${abertas.length}/${mdDados.length}` : "—"),
   ]));
   const lista = doPeriodo.slice().sort((a, b) => new Date(b.em) - new Date(a.em));
   raiz.appendChild(el("section", { class: "dd-bloco" }, [
