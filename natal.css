@@ -130,3 +130,14 @@ html.natal .tema-natal .px-card.px-destaque { background: linear-gradient(135deg
 html.natal .tema-natal .px-progresso-barra:not(.completo), html.natal .tema-natal .px-barra { background: repeating-linear-gradient(-45deg, #e11d2e 0 10px, #ffffff 10px 16px, #16a34a 16px 26px, #ffffff 26px 32px); }
 html.natal .btn-primary { background: linear-gradient(135deg, #e11d2e, #b0101f); border-color: #b0101f; color: #fff; }
 html.natal .btn-primary:hover { background: linear-gradient(135deg, #f0283a, #c8102e); }
+
+/* ---------- Financeiro (embutido): cores que eram para fundo escuro ganham tom mais forte no fundo claro ---------- */
+html.natal .summary-card.invested .value { color: #b45309; }
+html.natal .summary-card.invested, html.natal .summary-card.net { --accent: #d97706; }
+html.natal .summary-card.account { --accent: #1d4ed8; }
+html.natal .summary-card.account .value.positive { color: #1d4ed8; }
+html.natal .summary-card.day20 { --accent: #7c3aed; }
+html.natal .summary-card.day20 .value { color: #6d28d9; }
+html.natal .summary-card.a-receber { --accent: #0f766e; }
+html.natal .summary-card.a-receber .value, html.natal .a-receber-lista { color: #0f766e; }
+html.natal .day-filter .chip.active { background: linear-gradient(135deg, #e11d2e, #b0101f); border-color: #b0101f; color: #fff; }

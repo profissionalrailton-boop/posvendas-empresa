@@ -72,8 +72,8 @@
 
   // ---------- cores de Natal dentro do Administrativo / Pós-vendas (iframes do mesmo endereço) ----------
   function enfeitarFrame(f) {
-    // só os que usam as mesmas cores do sistema (Financeiro e Ranking têm outro visual)
-    if (!/\/(administrativo|posvendas)\//.test(f.getAttribute("src") || "")) return;
+    // Administrativo, Pós-vendas e Financeiro (o Ranking tem outro visual)
+    if (!/\/(administrativo|posvendas|financeiro)\//.test(f.getAttribute("src") || "")) return;
     const aplicar = () => {
       try {
         const doc = f.contentDocument;
@@ -82,7 +82,7 @@
         const link = doc.createElement("link");
         link.id = "nt-css";
         link.rel = "stylesheet";
-        link.href = new URL("natal.css?v=2", location.href).href;
+        link.href = new URL("natal.css?v=3", location.href).href;
         doc.head.appendChild(link);
       } catch (e) { /* outro endereço (Radar): fica como está */ }
     };
