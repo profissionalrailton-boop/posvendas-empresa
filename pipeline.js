@@ -112,7 +112,7 @@ function ppFiltrosVazios() {
 // quantos filtros estão ligados (para o número no botão Filtros)
 function ppQtdFiltros() {
   const f = ppFiltro;
-  let n = [f.etiqueta, f.busca.trim(), f.criadoDe, f.criadoAte, f.paradoMin].filter(Boolean).length;
+  let n = [f.etiqueta, f.criadoDe, f.criadoAte, f.paradoMin].filter(Boolean).length;
   if (ppVista === "reciclagem") n += (f.status !== "perdidos" ? 1 : 0) + (f.etapas.size ? 1 : 0) + (f.motivos.size ? 1 : 0);
   return n;
 }
@@ -141,9 +141,6 @@ function ppPainelFiltros(raiz) {
   const campo = (rot, controle) => el("div", { class: "field" }, [el("label", { class: "atd-rot" }, rot), controle]);
   const sel = (valor, opcoes, aoMudar, rot) => { const s = el("select", { class: "ap-input", "aria-label": rot, onchange: (e) => { aoMudar(e.target.value); redesenhar(); } }, opcoes.map(([v, t]) => el("option", { value: v }, t))); s.value = valor; return s; };
   const data = (valor, aoMudar, rot) => el("input", { type: "date", class: "ap-input", value: valor, "aria-label": rot, onchange: (e) => { aoMudar(e.target.value); redesenhar(); } });
-  const busca = el("input", { type: "search", class: "ap-input pp-busca", placeholder: "Nome ou telefone", value: f.busca, "aria-label": "Buscar cliente" });
-  let t = null;
-  busca.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { f.busca = busca.value; const pos = busca.selectionStart; redesenhar(); const nb = raiz.querySelector(".pp-busca"); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } }, 300); });
   const chips = (lista, conjunto, rotulo) => el("div", { class: "pp-motivos" }, lista.map(([v, txt]) => el("button", { type: "button", class: "pp-motivo" + (conjunto.has(v) ? " sel" : ""), "aria-pressed": String(conjunto.has(v)),
     onclick: () => { conjunto.has(v) ? conjunto.delete(v) : conjunto.add(v); redesenhar(); } }, txt)));
 
@@ -151,7 +148,6 @@ function ppPainelFiltros(raiz) {
   const motivosExistentes = [...new Set(pp.cards.filter(ppComMotivo).map((x) => x.perdido_motivo || "Sem motivo"))];
   return el("div", { class: "pp-filtros-painel" }, [
     el("div", { class: "pp-filtros-grade" }, [
-      campo("Buscar", busca),
       campo("Etiqueta", sel(f.etiqueta, [["", "Todas"], ...pp.etiquetas.map((e) => [String(e.id), e.nome])], (v) => (f.etiqueta = v), "Etiqueta")),
       campo("Parado há", sel(f.paradoMin, [["", "Qualquer tempo"], ["1", "1 dia ou mais"], ["3", "3 dias ou mais"], ["7", "7 dias ou mais"], ["15", "15 dias ou mais"], ["30", "30 dias ou mais"]], (v) => (f.paradoMin = v), "Dias parado")),
       campo("Criado de", data(f.criadoDe, (v) => (f.criadoDe = v), "Criado a partir de")),
@@ -166,6 +162,18 @@ function ppPainelFiltros(raiz) {
       el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => { ppFiltrosAberto = false; redesenhar(); } }, "Fechar"),
     ]),
   ]);
+}
+
+// lupa: busca rápida por nome ou telefone, sempre visível na barra (vale para o quadro e para Distribuir)
+function ppCampoBusca(raiz) {
+  const f = ppFiltro;
+  const busca = el("input", { type: "search", class: "ap-input pp-busca", placeholder: "Buscar cliente…", value: f.busca, "aria-label": "Buscar cliente por nome ou telefone", autocomplete: "off", enterkeyhint: "search" });
+  let t = null;
+  busca.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => {
+    f.busca = busca.value; const pos = busca.selectionStart; desenharPipeline(raiz);
+    const nb = raiz.querySelector(".pp-busca"); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); }
+  }, 250); });
+  return el("label", { class: "pp-lupa" }, [el("span", { "aria-hidden": "true" }, "🔎"), busca]);
 }
 
 // filtro de vendedor fica fora do botão Filtros
@@ -219,6 +227,7 @@ function desenharPipeline(raiz) {
     ].filter(Boolean).map(([k, t]) => el("button", { type: "button", role: "tab", "aria-selected": String(ppVista === k), class: "dd-periodo-bt" + (ppVista === k ? " sel" : ""),
       onclick: () => { ppVista = k; ppRecSel.clear(); desenharPipeline(raiz); } }, t)).concat(ppDono() ? [ppSelVendedor(raiz)] : [])),
     el("div", { class: "pp-barra-dir" }, [
+    ppCampoBusca(raiz),
     el("button", { type: "button", class: "btn btn-secondary btn-sm pp-bt-filtros" + (nFiltros ? " ativo" : ""), "aria-expanded": String(ppFiltrosAberto),
       onclick: () => { ppFiltrosAberto = !ppFiltrosAberto; desenharPipeline(raiz); } }, `⚙ Filtros${nFiltros ? ` (${nFiltros})` : ""}`)]),
   ]));
@@ -226,6 +235,14 @@ function desenharPipeline(raiz) {
 
   if (ppVista === "reciclagem") { raiz.appendChild(ppReciclagem(raiz)); return; }
 
+  if (ppFiltro.busca.trim()) {
+    const perdidos = ppVisiveis(pp.cards.filter((x) => x.etapa === "perdido")).slice(0, 12);
+    if (perdidos.length) raiz.appendChild(el("div", { class: "pp-achados-perd" }, [
+      el("small", { class: "pv-muted" }, "Nos perdidos:"),
+      ...perdidos.map((x) => el("button", { type: "button", class: "pp-motivo", title: x.perdido_motivo || "", onclick: () => ppModalCard(x) },
+        `✕ ${x.nome}${ppDono() && x.vendedor ? " · " + x.vendedor.split(" ")[0] : ""}`)),
+    ]));
+  }
   const quadro = el("div", { class: "pp-quadro" });
   PIPE_ETAPAS.forEach((etapa) => {
     const lista = ppVisiveis(pp.cards.filter((x) => x.etapa === etapa.id)).sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em)); // mais novos em cima
@@ -460,7 +477,11 @@ function ppAbrirCard(c) {
     (() => { const cx = el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Propostas em PDF"), el("small", { class: "pv-muted" }, "Carregando…")]); pdfCaixaAnexos(cx, c.id); return cx; })(),
     c.doc_id ? el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Documentação"), el("span", { class: "dd-chip ok" }, "📄 Lançada na Corrida")]) : null,
     c.vendedor ? el("div", { class: "pp-cm-caixa pp-cm-vend" }, [avatarPerfil(c.vendedor, pp.fotos.get(c.vendedor), "pp-foto"), el("span", {}, c.vendedor)]) : null,
-    (c.etapa === "perdido" || c.etapa === "reciclagem") && c.perdido_motivo ? el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Motivo da perda"), el("span", { class: "dd-chip pp-rec-motivo" }, c.perdido_motivo), c.perdido_obs ? el("small", { class: "pv-muted" }, c.perdido_obs) : null]) : null,
+    (c.etapa === "perdido" || (c.etapa === "reciclagem" && c.perdido_motivo)) ? el("div", { class: "pp-cm-caixa" }, [
+      el("div", { class: "pp-cm-caixa-cab" }, [el("label", { class: "atd-rot" }, "Motivo da perda"),
+        el("button", { type: "button", class: "pp-coment-editar", title: "Editar motivo", "aria-label": "Editar motivo da perda", onclick: () => { fechar(); ppModalPerdeu(c, true); } }, "✏️")]),
+      c.perdido_motivo ? el("span", { class: "dd-chip pp-rec-motivo" }, c.perdido_motivo) : el("small", { class: "pv-muted" }, "Sem motivo"),
+      c.perdido_obs ? el("small", { class: "pv-muted" }, c.perdido_obs) : null]) : null,
   ]);
 
   const cab = el("header", { class: "pp-cm-cab" }, [
@@ -584,8 +605,8 @@ async function ppCarregarConversa(c, coment, hist) {
 }
 
 // ---------- perdeu → etapa oculta "perdido" (some do quadro; a gestão decide se volta para follow-up) ----------
-function ppModalPerdeu(c) {
-  let motivo = null;
+function ppModalPerdeu(c, editar = false) {
+  let motivo = editar ? c.perdido_motivo || null : null;
   const grade = el("div", { class: "pp-motivos" });
   const pintar = () => {
     grade.innerHTML = "";
@@ -593,12 +614,21 @@ function ppModalPerdeu(c) {
   };
   pintar();
   const obs = el("textarea", { class: "ap-input", rows: "2", maxlength: "500", placeholder: "Detalhe (opcional)" });
+  if (editar) obs.value = c.perdido_obs || "";
   const erro = el("div", { class: "auth-error hidden" });
-  const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, "✕ Marcar como perdido");
-  const fechar = dcModal(`Perdeu: ${c.nome}`, "Por que o lead foi perdido? O card sai do quadro.", [el("div", { class: "field" }, [grade]), el("div", { class: "field" }, [obs]), erro, ok]);
+  const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, editar ? "Salvar motivo" : "✕ Marcar como perdido");
+  const fechar = dcModal(editar ? `Motivo da perda: ${c.nome}` : `Perdeu: ${c.nome}`, editar ? "Corrija o motivo e o detalhe." : "Por que o lead foi perdido? O card sai do quadro.", [el("div", { class: "field" }, [grade]), el("div", { class: "field" }, [obs]), erro, ok]);
   ok.addEventListener("click", async () => {
     if (!motivo) { erro.textContent = "Escolha o motivo."; erro.classList.remove("hidden"); return; }
     ok.disabled = true;
+    if (editar) {
+      const dados = { perdido_motivo: motivo, perdido_obs: obs.value.trim() || null };
+      const { error } = await sb.from("pipe_cards").update(dados).eq("id", c.id);
+      if (error) { ok.disabled = false; erro.textContent = "Não foi possível salvar: " + error.message; erro.classList.remove("hidden"); return; }
+      Object.assign(c, dados);
+      fechar(); showToast("Motivo atualizado."); desenharPipeline(document.getElementById("sx-pipeline"));
+      return;
+    }
     const feito = await ppMover(c, "perdido", { perdido_motivo: motivo, perdido_obs: obs.value.trim() || null, perdido_em: new Date().toISOString(), perdido_por: c.vendedor });
     if (feito) fechar(); else ok.disabled = false;
   });
