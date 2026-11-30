@@ -1679,3 +1679,9 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .pp-aviso-txt small { font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes pp-aviso-entra { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pp-aviso { animation: none; transition: none; } }
+
+/* Pipeline: editar o próprio comentário (sql/052) */
+.pp-coment-editar { margin-left: auto; border: none; background: none; cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; opacity: 0.55; }
+.pp-coment-editar:hover, .pp-coment-editar:focus-visible { opacity: 1; background: var(--surface-2); }
+.pp-coment-corpo .pp-coment-txt { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.pp-coment-acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }

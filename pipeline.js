@@ -510,12 +510,43 @@ async function ppCarregarConversa(c, coment, hist) {
     itens.forEach((m) => {
       const nome = m.autor_nome || String(m.autor || "").split("@")[0];
       const robo = !String(m.autor || "").includes("@");
+      const meu = !robo && String(m.autor || "").toLowerCase() === String(perms.email || "").toLowerCase();
+      const corpo = el("div", { class: "pp-coment-corpo" });
+      // quem escreveu pode editar o texto (sql/052); robôs e comentários de outros, não
+      const ler = () => {
+        corpo.innerHTML = "";
+        corpo.append(
+          el("div", { class: "pp-coment-cab" }, [
+            el("strong", {}, nome.replace(" 🤖", "")),
+            el("small", {}, dcDataHora(m.em) + (m.editado_em ? " · editado" : "")),
+            meu ? el("button", { type: "button", class: "pp-coment-editar", title: "Editar comentário", "aria-label": "Editar comentário", onclick: editar }, "✏️") : null,
+          ]),
+          el("p", {}, m.texto),
+        );
+      };
+      const editar = () => {
+        const campo = el("textarea", { class: "ap-input pp-coment-txt", rows: "3", maxlength: "2000" });
+        campo.value = m.texto;
+        const salvar = el("button", { type: "button", class: "btn btn-primary btn-sm" }, "Salvar");
+        const cancelar = el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: ler }, "Cancelar");
+        salvar.addEventListener("click", async () => {
+          const t = campo.value.trim();
+          if (!t) { showToast("O comentário não pode ficar vazio."); return; }
+          if (t === m.texto) { ler(); return; }
+          salvar.disabled = true;
+          const { data, error } = await sb.from("pipe_comentarios").update({ texto: t }).eq("id", m.id).select().single();
+          if (error) { salvar.disabled = false; showToast("Não foi possível editar: " + error.message); return; }
+          Object.assign(m, data);
+          ler();
+        });
+        corpo.innerHTML = "";
+        corpo.append(el("div", { class: "pp-coment-cab" }, [el("strong", {}, nome)]), campo, el("div", { class: "pp-coment-acoes" }, [cancelar, salvar]));
+        campo.focus();
+      };
+      ler();
       lista.appendChild(el("li", { class: "pp-coment-item" }, [
         robo ? el("div", { class: "pp-coment-foto pf-sem-foto pp-coment-robo", "aria-hidden": "true" }, "🤖") : avatarPerfil(nome, pp.fotos.get(nome), "pp-coment-foto"),
-        el("div", { class: "pp-coment-corpo" }, [
-          el("div", { class: "pp-coment-cab" }, [el("strong", {}, nome.replace(" 🤖", "")), el("small", {}, dcDataHora(m.em))]),
-          el("p", {}, m.texto),
-        ]),
+        corpo,
       ]));
     });
   };
