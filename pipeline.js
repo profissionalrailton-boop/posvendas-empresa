@@ -97,9 +97,9 @@ function desenharPipelineEmBreve(raiz) {
 const PIPE_EMOJI_BEM = { "Imóvel": "🏠", "Automóvel": "🚗", "Moto": "🏍️", "Pesados": "🚚", "Serviços": "🛠️", "Outro": "📦" };
 const ppEmojiBem = (t) => PIPE_EMOJI_BEM[t] || "❔";
 // dias sem atividade (mudança de etapa, comentário ou troca de vendedor zeram)
-// ordem da coluna = última atualização do card: criado, redistribuído (sql/057) ou mudou de etapa — o mais recente em cima
-const ppTempo = (d) => (d ? new Date(d).getTime() || 0 : 0);
-const ppChegou = (x) => Math.max(ppTempo(x.criado_em), ppTempo(x.distribuido_em), ppTempo(x.etapa_desde));
+// ordem da coluna = posicao, maior em cima (sql/058): criar, mudar de etapa ou redistribuir joga para o topo;
+// o vendedor pode arrastar o card para cima/baixo na mesma coluna
+const ppOrdem = (x) => Number(x.posicao) || 0;
 const ppParado = (x) => ppDiasDesde(x.atividade_em || x.etapa_desde);
 
 // opções de etapa: Reciclagem só para o dono (ou se o card já está lá); Perdido só aparece se o card já está perdido
@@ -267,7 +267,7 @@ function desenharPipeline(raiz) {
   }
   const quadro = el("div", { class: "pp-quadro" });
   PIPE_ETAPAS.forEach((etapa) => {
-    const lista = ppVisiveis(pp.cards.filter((x) => x.etapa === etapa.id)).sort((a, b) => ppChegou(b) - ppChegou(a)); // última atualização em cima
+    const lista = ppVisiveis(pp.cards.filter((x) => x.etapa === etapa.id)).sort((a, b) => ppOrdem(b) - ppOrdem(a)); // topo = atualizado por último ou arrastado para cima
     const soma = lista.reduce((a, x) => a + (Number(x.valor_credito) || 0), 0);
     const corpo = el("div", { class: "pp-col-corpo" }, lista.length ? lista.map((x) => ppCartao(x)) : [el("p", { class: "pp-col-vazia" }, "Solte um card aqui")]);
     const col = el("section", { class: `pp-col pp-col-${etapa.id}`, "aria-label": etapa.nome }, [
@@ -277,14 +277,22 @@ function desenharPipeline(raiz) {
       ]),
       corpo,
     ]);
-    col.addEventListener("dragover", (e) => { e.preventDefault(); col.classList.add("alvo"); });
-    col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove("alvo"); });
+    const marca = el("div", { class: "pp-solta-aqui", "aria-hidden": "true" });
+    // card da coluna logo abaixo do ponteiro (null = fim da coluna)
+    const abaixoDe = (y) => [...corpo.querySelectorAll(".pp-card:not(.arrastando)")].find((n) => { const r = n.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
+    col.addEventListener("dragover", (e) => {
+      e.preventDefault(); col.classList.add("alvo");
+      if (ppArrastando && ppArrastando.etapa === etapa.id && lista.length > 1) { const ab = abaixoDe(e.clientY); ab ? corpo.insertBefore(marca, ab) : corpo.appendChild(marca); }
+    });
+    col.addEventListener("dragleave", (e) => { if (!col.contains(e.relatedTarget)) { col.classList.remove("alvo"); marca.remove(); } });
     col.addEventListener("drop", (e) => {
       e.preventDefault();
       col.classList.remove("alvo");
+      marca.remove();
       const id = Number(e.dataTransfer.getData("text/plain"));
       const card = pp.cards.find((x) => x.id === id);
-      if (!card || card.etapa === etapa.id) return;
+      if (!card) return;
+      if (card.etapa === etapa.id) { ppReordenar(card, lista, abaixoDe(e.clientY)); return; }
       if (etapa.id === "reciclagem" && !ppDono()) showToast(PP_SO_GESTAO_REC);
       else if (etapa.id === "agendamento") ppModalAgendar(card); // pede data, hora e tipo da reunião
       else ppMover(card, etapa.id);
@@ -292,6 +300,22 @@ function desenharPipeline(raiz) {
     quadro.appendChild(col);
   });
   raiz.appendChild(quadro);
+}
+
+// arrastou dentro da mesma coluna: posicao entre o card de cima e o de baixo de onde soltou
+let ppArrastando = null;
+async function ppReordenar(card, lista, noAbaixo) {
+  const outros = lista.filter((x) => x.id !== card.id);
+  const idAbaixo = noAbaixo ? Number(noAbaixo.dataset.id) : null;
+  const iAbaixo = idAbaixo == null ? outros.length : outros.findIndex((x) => x.id === idAbaixo);
+  const acima = outros[iAbaixo - 1], abaixo = outros[iAbaixo];
+  if (lista[lista.indexOf(card) - 1] === acima && lista[lista.indexOf(card) + 1] === abaixo) return; // não saiu do lugar
+  const nova = !acima ? ppOrdem(abaixo) + 1 : !abaixo ? ppOrdem(acima) - 1 : (ppOrdem(acima) + ppOrdem(abaixo)) / 2;
+  const antes = card.posicao;
+  card.posicao = nova;
+  desenharPipeline(document.getElementById("sx-pipeline"));
+  const { error } = await sb.from("pipe_cards").update({ posicao: nova }).eq("id", card.id);
+  if (error) { card.posicao = antes; desenharPipeline(document.getElementById("sx-pipeline")); showToast("Não foi possível mudar a ordem: " + error.message); }
 }
 
 function ppEtiquetasDoCard(x) {
@@ -333,8 +357,9 @@ function ppCartao(x) {
       x.vendedor ? el("span", { class: "pp-card-vend" }, [avatarPerfil(x.vendedor, pp.fotos.get(x.vendedor), "pp-foto"), dcPrimeiro(x.vendedor)]) : el("span", { class: "pp-card-vend sem" }, "Sem vendedor"),
     ]),
   ]);
-  card.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", String(x.id)); e.dataTransfer.effectAllowed = "move"; card.classList.add("arrastando"); });
-  card.addEventListener("dragend", () => card.classList.remove("arrastando"));
+  card.dataset.id = String(x.id);
+  card.addEventListener("dragstart", (e) => { ppArrastando = x; e.dataTransfer.setData("text/plain", String(x.id)); e.dataTransfer.effectAllowed = "move"; card.classList.add("arrastando"); });
+  card.addEventListener("dragend", () => { ppArrastando = null; card.classList.remove("arrastando"); document.querySelectorAll(".pp-solta-aqui").forEach((m) => m.remove()); });
   card.addEventListener("click", () => ppModalCard(x));
   card.addEventListener("keydown", (e) => { if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ppModalCard(x); } });
   return card;
