@@ -1685,3 +1685,12 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .pp-coment-editar:hover, .pp-coment-editar:focus-visible { opacity: 1; background: var(--surface-2); }
 .pp-coment-corpo .pp-coment-txt { width: 100%; box-sizing: border-box; margin-top: 4px; }
 .pp-coment-acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* Meus atendimentos: juntar gravações (atendimentos.js → atdJuntar) */
+.atd-juntar-lista { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.atd-juntar-lista .atd-juntar-item { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; }
+.atd-juntar-item.sel { border-color: var(--primary); background: rgba(139, 92, 246, 0.12); }
+.atd-juntar-item input { width: 18px; height: 18px; flex: none; accent-color: var(--primary); }
+.atd-juntar-item span { display: flex; flex-direction: column; min-width: 0; }
+.atd-juntar-item strong { font-size: 13.5px; color: var(--text); }
+.atd-juntar-item small { font-size: 12px; color: var(--text-muted); }

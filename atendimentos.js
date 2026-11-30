@@ -218,7 +218,7 @@ async function carregarMeusAtendimentos() {
   atdAoVivo();
   if (!raiz.childElementCount) raiz.appendChild(el("div", { class: "px-carregando" }, "Abrindo seus atendimentos…"));
   const [l, a, u] = await Promise.all([
-    sb.from("atendimentos_gravacoes").select("id, criado_em, vendedor, cliente, tipo, resultado, origem, canais, arquivo_nome, pasta, segmentos, partes, tamanho_bytes, duracao_seg, status, nota, mime, extensao, erro, analisado_em, audio_apagado_em, criterios:analise->criterios")
+    sb.from("atendimentos_gravacoes").select("id, criado_em, vendedor, cliente, tipo, resultado, origem, canais, arquivo_nome, pasta, segmentos, partes, tamanho_bytes, duracao_seg, status, nota, mime, extensao, erro, analisado_em, audio_apagado_em, auditoria_id, criterios:analise->criterios")
       .order("criado_em", { ascending: false }).limit(300),
     sb.rpc("atd_eu"),
     sb.auth.getUser(),
@@ -339,6 +339,7 @@ function atdLinha(g, mostrarVendedor) {
   if (meu && g.status === "aguardando") acoes.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => atdFormulario(g.id, g) }, "✏️ Editar"));
   if (g.status === "pronta") acoes.unshift(el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => atdVerAnalise(g) }, "📋 Ver análise"));
   if (g.status === "erro" && (meu || perms.adm || perms.fin)) acoes.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => atdReanalisar(g) }, "↻ Analisar de novo"));
+  if (meu && atdPodeJuntar(g) && atdDados.lista.some((x) => x.id !== g.id && atdPodeJuntar(x))) acoes.push(el("button", { type: "button", class: "btn btn-secondary btn-sm", title: "Juntar com outra gravação sua (conversa dividida em mais de uma gravação)", onclick: () => atdJuntar(g) }, "🔗 Juntar"));
   if (meu && (incompleta || g.status === "aguardando" || g.status === "erro")) acoes.push(el("button", { type: "button", class: "btn btn-secondary btn-sm atd-apagar", title: "Descartar gravação", "aria-label": "Descartar gravação", onclick: () => atdDescartar(g) }, "🗑"));
   return el("div", { class: "atd-item" + (incompleta ? " incompleta" : "") }, [
     el("div", { class: "atd-item-topo" }, [
@@ -1060,6 +1061,132 @@ async function atdApagarTudo(id) {
   const { error } = await sb.rpc("atd_descartar", { p_id: id });
   if (error) throw error;
 }
+// ---------- juntar gravações feitas no sistema (sql/053) ----------
+// Ex.: a gravação parou e o vendedor começou outra do mesmo cliente. A primeira da lista fica com tudo: as partes
+// das outras são copiadas para a pasta dela, numeradas em seguida (a análise junta pela ordem dos nomes), e as
+// outras são apagadas. Depois o vendedor confirma cliente/tipo/resultado e ela vai para a análise como uma só.
+const atdPodeJuntar = (g) => g.vendedor === atdDados.eu && g.partes > 0 && !g.audio_apagado_em && !g.auditoria_id
+  && g.status !== "processando" && !atdNaFila(g.id) && !(atdRec && atdRec.id === g.id);
+
+function atdJuntar(g) {
+  const outras = atdDados.lista.filter((x) => x.id !== g.id && atdPodeJuntar(x))
+    .sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em));
+  if (!outras.length) { showToast("Não há outra gravação sua que possa ser juntada com esta."); return; }
+  const ordem = [g];
+  const lista = el("div", { class: "atd-juntar-lista" });
+  const escolhidas = el("div", { class: "atd-partes" });
+  const erro = el("div", { class: "auth-error hidden" });
+  const juntar = el("button", { type: "button", class: "btn btn-primary btn-block" });
+  const rotulo = (x) => `${x.cliente || "Sem nome"} · ${atdDataHora(x.criado_em)}${x.duracao_seg ? " · ⏱ " + atdDuracao(x.duracao_seg) : ""}`;
+  const pintar = () => {
+    lista.innerHTML = "";
+    outras.forEach((x) => {
+      const marcada = ordem.includes(x);
+      lista.appendChild(el("label", { class: "atd-juntar-item" + (marcada ? " sel" : "") }, [
+        el("input", { type: "checkbox", checked: marcada ? "" : null, onchange: (e) => {
+          if (e.target.checked) ordem.push(x); else ordem.splice(ordem.indexOf(x), 1);
+          ordem.sort((a, b) => new Date(a.criado_em) - new Date(b.criado_em)); // ordem inicial: a mais antiga primeiro
+          pintar();
+        } }),
+        el("span", {}, [el("strong", {}, x.cliente || "Sem nome"), el("small", {}, [atdDataHora(x.criado_em), x.duracao_seg ? " · ⏱ " + atdDuracao(x.duracao_seg) : "", x.status === "pronta" ? " · já analisada" : ""].join(""))]),
+      ]));
+    });
+    escolhidas.innerHTML = "";
+    escolhidas.appendChild(el("label", { class: "atd-rot" }, `Ordem do áudio (${ordem.length} ${ordem.length === 1 ? "gravação" : "gravações"})`));
+    ordem.forEach((x, i) => escolhidas.appendChild(el("div", { class: "atd-parte" }, [
+      el("span", { class: "atd-parte-n" }, String(i + 1)),
+      el("div", { class: "atd-parte-info" }, [el("div", { class: "atd-parte-nome" }, rotulo(x)), x === g ? el("small", {}, "esta gravação") : null]),
+      ordem.length > 1 ? el("div", { class: "atd-parte-acoes" }, [
+        el("button", { type: "button", class: "icon-btn", title: "Subir", "aria-label": "Subir", disabled: i === 0 ? "disabled" : null, onclick: () => { [ordem[i - 1], ordem[i]] = [ordem[i], ordem[i - 1]]; pintar(); } }, "↑"),
+        el("button", { type: "button", class: "icon-btn", title: "Descer", "aria-label": "Descer", disabled: i === ordem.length - 1 ? "disabled" : null, onclick: () => { [ordem[i + 1], ordem[i]] = [ordem[i], ordem[i + 1]]; pintar(); } }, "↓"),
+      ]) : null,
+    ])));
+    juntar.disabled = ordem.length < 2;
+    juntar.textContent = ordem.length < 2 ? "Marque a(s) gravação(ões) para juntar" : `🔗 Juntar ${ordem.length} gravações em uma`;
+  };
+  pintar();
+  const fechar = atdModal("Juntar gravações", "Para quando a conversa com o cliente ficou dividida em mais de uma gravação", [
+    el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Juntar com"), lista]),
+    el("div", { class: "field" }, [escolhidas]),
+    el("p", { class: "atd-dica" }, "Vira um único áudio, nesta ordem, e vai de novo para a análise como um atendimento só. As outras gravações deixam de existir separadas."),
+    erro, juntar,
+  ]);
+  juntar.addEventListener("click", async () => {
+    erro.classList.add("hidden");
+    juntar.disabled = true;
+    try {
+      const destino = await atdJuntarExecutar(ordem, (txt) => { juntar.textContent = txt; });
+      fechar();
+      showToast("Gravações juntadas 🔗 Confirme os dados para enviar para a análise.");
+      await carregarMeusAtendimentos();
+      const base = ordem.find((x) => x.tipo && x.resultado) || ordem[0];
+      atdFormulario(destino.id, { cliente: ordem.map((x) => x.cliente).find(Boolean) || "", tipo: base.tipo, resultado: base.resultado });
+    } catch (e) {
+      juntar.disabled = false;
+      pintar();
+      erro.textContent = "Não foi possível juntar: " + (e.message || e);
+      erro.classList.remove("hidden");
+    }
+  });
+}
+
+async function atdJuntarExecutar(ordem, avisar) {
+  const st = sb.storage.from("atendimentos");
+  const destino = ordem[0], outras = ordem.slice(1);
+  const ids = outras.map((x) => x.id);
+  const { error: eP } = await sb.rpc("atd_juntar_preparar", { p_destino: destino.id, p_outras: ids });
+  if (eP) throw eP;
+  const copiados = [];
+  let semVolta = false;
+  try {
+    const doDestino = await atdArquivos(destino);
+    const segDe = (c) => parseInt(c.split("/").pop().split("-")[0], 10) || 0;
+    let seg = doDestino.reduce((m, c) => Math.max(m, segDe(c)), 0);
+    const total = { partes: destino.partes || 0, bytes: destino.tamanho_bytes || 0, dur: destino.duracao_seg || 0 };
+    const deOutras = [];
+    for (let k = 0; k < outras.length; k++) {
+      const o = outras[k];
+      const arqs = await atdArquivos(o);
+      if (!arqs.length) throw new Error(`a gravação de ${o.cliente || "sem nome"} não tem áudio`);
+      const novoSeg = new Map();
+      for (let i = 0; i < arqs.length; i++) {
+        avisar(`Juntando… gravação ${k + 2} de ${ordem.length} (${i + 1}/${arqs.length})`);
+        const nome = arqs[i].split("/").pop();
+        const s = segDe(arqs[i]);
+        if (!novoSeg.has(s)) novoSeg.set(s, ++seg);
+        const para = `${destino.pasta}/${String(novoSeg.get(s)).padStart(2, "0")}-${nome.slice(nome.indexOf("-") + 1)}`;
+        const { error } = await st.copy(arqs[i], para);
+        if (error) throw error;
+        copiados.push(para);
+      }
+      deOutras.push(...arqs);
+      total.partes += o.partes || 0;
+      total.bytes += o.tamanho_bytes || 0;
+      total.dur += o.duracao_seg || 0;
+    }
+    avisar("Finalizando…");
+    // tudo copiado: apaga os originais das outras (precisa ser antes de as linhas delas saírem — a regra do storage
+    // confere a gravação); se falhar, o arquivo só fica sem uso
+    for (let i = 0; i < deOutras.length; i += 100) await st.remove(deOutras.slice(i, i + 100)).catch(() => {});
+    semVolta = true; // a partir daqui as cópias são o áudio de verdade: não desfaz
+    let r = null;
+    for (let t = 0; t < 3; t++) {
+      r = await sb.rpc("atd_juntar_concluir", { p_destino: destino.id, p_outras: ids, p_segmentos: seg,
+        p_partes: total.partes, p_tamanho: total.bytes, p_duracao: Math.round(total.dur) || null });
+      if (!r.error) break;
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+    if (r.error) throw r.error;
+    return destino;
+  } catch (e) {
+    if (!semVolta) {
+      if (copiados.length) await st.remove(copiados).catch(() => {});
+      await sb.rpc("atd_juntar_cancelar", { p_destino: destino.id, p_outras: ids });
+    }
+    throw e;
+  }
+}
+
 async function atdDescartar(g) {
   if (!confirm(`Descartar a gravação${g.cliente ? " de " + g.cliente : ""}? O áudio será apagado.`)) return;
   try {
