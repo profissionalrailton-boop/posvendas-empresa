@@ -190,9 +190,20 @@ function ppSelVendedor(raiz) {
   const opcoes = [...pp.vendedores.map((n) => [n, n]), ...(pp.antigos || []).map((n) => [n, n + " (saiu)"]), ["—", "Sem vendedor"]];
   const rotuloDe = (v) => (opcoes.find(([val]) => val === v) || [null, ""])[1];
   const lista = el("datalist", { id: "pp-vend-lista" }, opcoes.map(([, t]) => el("option", { value: t })));
-  const campo = el("input", { type: "search", class: "ap-input pp-filtro pp-sel-vend", list: "pp-vend-lista", placeholder: "🔎 Todos os vendedores",
+  const campo = el("input", { type: "search", class: "ap-input pp-filtro pp-sel-vend", list: "pp-vend-lista", placeholder: "👤 Todos os vendedores",
     value: rotuloDe(ppFiltro.vendedor), "aria-label": "Filtrar por vendedor (digite o nome)", autocomplete: "off" });
+  // digitou número aqui (no lugar da busca de cliente): manda para a busca
+  const virouBusca = () => {
+    const bruto = campo.value.trim();
+    if (!/^[\d\s()+.-]+$/.test(bruto) || ppTelDigitos(bruto).length < 3) return false;
+    ppFiltro.busca = bruto;
+    desenharPipeline(raiz);
+    const nb = raiz.querySelector(".pp-busca"); if (nb) { nb.focus(); nb.setSelectionRange(bruto.length, bruto.length); }
+    return true;
+  };
+  campo.addEventListener("input", () => { virouBusca(); });
   const aplicar = () => {
+    if (virouBusca()) return;
     const txt = campo.value.trim().toLowerCase();
     let v = "";
     if (txt) {
