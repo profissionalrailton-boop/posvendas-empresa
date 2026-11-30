@@ -40,23 +40,32 @@ async function carregarDocumentacoes() {
   const raiz = document.getElementById("sx-documentacoes");
   ddAoVivo();
   if (!raiz.childElementCount) raiz.appendChild(el("div", { class: "px-carregando" }, "Abrindo as documentações…"));
-  const [d, f, v] = await Promise.all([
+  const [d, f, v, en] = await Promise.all([
     sb.rpc("doc_documentacoes", { p_desde: null }),
     sb.from("vendedor_fotos").select("vendedor, foto_url"),
     sb.from("administrativo_vendedores").select("nome, ativo").order("nome"),
+    ddBuscarEntradas(),
   ]);
-  const erro = [d, f, v].find((r) => r.error);
+  const erro = [d, f, v, en].find((r) => r.error);
   if (erro) {
     raiz.innerHTML = "";
     raiz.appendChild(el("div", { class: "empty-state" }, "Não foi possível carregar as documentações: " + erro.error.message));
     return;
   }
   ddDados = {
-    docs: d.data || [],
+    docs: ddMarcarEntradas(d.data || [], en.data),
     fotos: new Map(f.data.map((x) => [x.vendedor, x.foto_url])),
     vendedores: v.data.filter((x) => x.ativo !== false && !DC_FORA.includes(x.nome)).map((x) => x.nome),
   };
   desenharDocumentacoes(raiz);
+}
+
+// "Levantando entrada" (sql/059): o cliente está juntando a entrada
+const ddBuscarEntradas = () => sb.from("doc_corrida").select("id").eq("levantando_entrada", true).range(0, 4999);
+function ddMarcarEntradas(lista, linhas) {
+  const ids = new Set((linhas || []).map((x) => x.id));
+  lista.forEach((x) => { x.entrada = ids.has(x.id); });
+  return lista;
 }
 
 function ddResumo(lista) {
@@ -157,6 +166,7 @@ function desenharDocumentacoes(raiz) {
           ? el("span", { class: "dd-chip ok", title: `Venda de ${x.venda_cliente || ""} em ${ddDataCurta(x.venda_data)}${x.venda_valor ? " · " + ddMoeda.format(x.venda_valor) : ""}` },
             `✓ Fechou ${x.dias === 0 ? "no mesmo dia" : "em " + ddDias(x.dias)} · ${ddDataCurta(x.venda_data)}`)
           : ddChipPrevisao(x, raiz),
+        el("button", { type: "button", class: "icon-btn", title: "Comentários do card no Pipeline", "aria-label": `Comentários de ${x.cliente || "documentação"}`, onclick: () => ddComentarios(x) }, "💬"),
         el("button", { type: "button", class: "icon-btn", title: "Editar nome e celular", "aria-label": `Editar ${x.cliente || "documentação"}`, onclick: () => ddEditar(x) }, "✏️"),
         el("button", { type: "button", class: "icon-btn", title: "Desvincular (volta para Aguardando vendedor)", "aria-label": `Desvincular ${x.cliente || "documentação"}`, onclick: () => ddDesvincular(x) }, "↩"),
         !x.venda_id && ddPrevAberta === x.id ? ddPainelPrevisao(x, raiz) : null,
@@ -182,6 +192,7 @@ function ddChipPrevisao(x, raiz, redesenhar = () => desenharDocumentacoes(raiz))
   const hoje = ddHojeIso();
   let cls, txt, dica;
   if (x.desistiu) { cls = "desistiu"; txt = "🚫 Cliente desistiu"; dica = "Marcado como desistência"; }
+  else if (x.entrada) { cls = "entrada"; txt = "💰 Levantando entrada" + (x.previsao ? ` · prev. ${ddDiaMes(x.previsao)}` : ""); dica = "O cliente está juntando a entrada"; }
   else if (x.previsao) {
     if (x.previsao < hoje) { cls = "parada"; txt = `⚠ Previsão era ${ddDiaMes(x.previsao)}`; dica = "A data prevista passou e a venda não apareceu no administrativo"; }
     else { cls = "prevista"; txt = x.previsao === hoje ? "📅 Previsto para hoje" : `📅 Previsto ${ddDiaMes(x.previsao)}`; dica = "Previsão de fechamento informada pelo vendedor"; }
@@ -257,13 +268,46 @@ function ddPainelPrevisao(x, raiz, recarregar = carregarDocumentacoes) {
       } }, "Salvar data"),
       el("button", { type: "button", class: "btn btn-secondary btn-sm dd-prev-desistiu", disabled: x.desistiu ? "disabled" : null,
         onclick: () => salvar(null, true, `${x.cliente || "Cliente"} marcado como desistência.`) }, "🚫 Cliente desistiu"),
-      x.previsao || x.desistiu
+      el("button", { type: "button", class: "btn btn-secondary btn-sm dd-prev-entrada" + (x.entrada ? " ligado" : ""), "aria-pressed": String(!!x.entrada),
+        onclick: async () => {
+          painel.querySelectorAll("button, input").forEach((b) => (b.disabled = true));
+          const { error } = await sb.rpc("doc_entrada", { p_id: x.id, p_ligado: !x.entrada });
+          if (error) { showToast("Não foi possível salvar: " + error.message); painel.querySelectorAll("button, input").forEach((b) => (b.disabled = false)); return; }
+          ddPrevAberta = null; ddAcaoLocal = Date.now();
+          showToast(x.entrada ? `${x.cliente || "Cliente"}: tirado de “Levantando entrada”.` : `${x.cliente || "Cliente"} está levantando a entrada.`);
+          recarregar();
+        } }, x.entrada ? "💰 Tirar “Levantando entrada”" : "💰 Levantando entrada"),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => ddComentarios(x) }, "💬 Comentários"),
+      x.previsao || x.desistiu || x.entrada
         ? el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => salvar(null, false, "Previsão removida.") }, "Limpar")
         : null,
     ]),
     x.previsao_em ? el("small", { class: "dd-prev-quando" }, `Marcado em ${dcDataHora(x.previsao_em)}`) : null,
   ]);
   return painel;
+}
+
+// ---------- comentários do card do cliente no Pipeline (sql/059: card ligado à documentação ou mesmo telefone) ----------
+async function ddComentarios(x) {
+  const corpo = el("div", { class: "dd-coments" }, el("p", { class: "pv-muted" }, "Carregando comentários…"));
+  dcModal(`💬 Comentários: ${x.cliente || "cliente"}`, "Tudo o que foi comentado no card do cliente no Pipeline", [corpo]);
+  const { data, error } = await sb.rpc("doc_comentarios", { p_id: x.id });
+  corpo.innerHTML = "";
+  if (error) { corpo.appendChild(el("p", { class: "auth-error" }, "Não foi possível carregar: " + error.message)); return; }
+  if (!data.length) { corpo.appendChild(el("p", { class: "px-vazio" }, "Nenhum comentário no Pipeline para este cliente.")); return; }
+  const cards = [...new Set(data.map((m) => m.card_id))];
+  data.forEach((m) => {
+    // mais de um card com o mesmo telefone: cada comentário diz de qual card veio
+    const robo = !String(m.autor || "").includes("@");
+    const nome = (m.autor_nome || String(m.autor || "").split("@")[0]).replace(" 🤖", "");
+    corpo.appendChild(el("div", { class: "dd-coment" }, [
+      el("div", { class: "dd-coment-cab" }, [
+        el("strong", {}, (robo ? "🤖 " : "") + nome),
+        el("small", {}, dcDataHora(m.em) + (m.editado_em ? " · editado" : "") + (cards.length > 1 ? ` · card ${m.card_nome}${m.card_vendedor ? " (" + dcPrimeiro(m.card_vendedor) + ")" : ""}` : "")),
+      ]),
+      el("p", {}, m.texto),
+    ]));
+  });
 }
 
 // ---------- ações ----------
@@ -368,9 +412,9 @@ let mdDados = null;
 async function carregarMinhasDocs() {
   const raiz = document.getElementById("sx-minhas-docs");
   if (!raiz.childElementCount) raiz.appendChild(el("div", { class: "px-carregando" }, "Abrindo suas documentações…"));
-  const { data, error } = await sb.rpc("doc_minhas_documentacoes");
-  if (error) { raiz.innerHTML = ""; raiz.appendChild(el("div", { class: "empty-state" }, "Não foi possível carregar: " + error.message)); return; }
-  mdDados = data || [];
+  const [{ data, error }, en] = await Promise.all([sb.rpc("doc_minhas_documentacoes"), ddBuscarEntradas()]);
+  if (error || en.error) { raiz.innerHTML = ""; raiz.appendChild(el("div", { class: "empty-state" }, "Não foi possível carregar: " + (error || en.error).message)); return; }
+  mdDados = ddMarcarEntradas(data || [], en.data);
   desenharMinhasDocs(raiz);
 }
 
@@ -408,6 +452,7 @@ function desenharMinhasDocs(raiz) {
       x.venda_id
         ? el("span", { class: "dd-chip ok" }, `✓ Fechou ${x.dias === 0 ? "no mesmo dia" : "em " + ddDias(x.dias)} · ${ddDataCurta(x.venda_data)}`)
         : ddChipPrevisao(x, raiz, () => desenharMinhasDocs(raiz)),
+      el("button", { type: "button", class: "icon-btn", title: "Comentários do card no Pipeline", "aria-label": `Comentários de ${x.cliente || "documentação"}`, onclick: () => ddComentarios(x) }, "💬"),
       !x.venda_id && ddPrevAberta === x.id ? ddPainelPrevisao(x, raiz, carregarMinhasDocs) : null,
     ]))) : el("p", { class: "px-vazio" }, "Nenhuma documentação neste período."),
   ]));
