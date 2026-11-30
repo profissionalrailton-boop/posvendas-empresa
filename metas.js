@@ -13,7 +13,8 @@ const PREMIOS_EMPRESA = {
                textoGarantido: "A Infinity bateu a meta — Canoa Quebrada com passeio de quadriciclo está garantida! 🥳" },
 };
 // Tema visual dos painéis por mês (liga e desliga sozinho pela data de hoje)
-const TEMAS_DO_MES = { "2026-10": "halloween", "2026-11": "viagem" };
+// novembro/2026 fechou sem a meta: o Natal entra já no lugar da viagem
+const TEMAS_DO_MES = { "2026-10": "halloween", "2026-11": "natal", "2026-12": "natal" };
 function chaveMes(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 (function aplicarTemaDoMes() {
   const tema = TEMAS_DO_MES[chaveMes(new Date())];

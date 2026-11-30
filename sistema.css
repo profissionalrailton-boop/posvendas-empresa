@@ -224,6 +224,32 @@ body:not(.sx-fixo) .sx-sidebar:not(:hover) .sx-item { justify-content: center; p
 @media (prefers-reduced-motion: reduce) { .tema-halloween::before, .tema-halloween::after { animation: none; } }
 @media (max-width: 860px) { .tema-halloween::before, .tema-halloween::after { display: none; } }
 
+/* ---------- Tema Natal (dezembro: meta de Natal em Adesão) ---------- */
+.sx-painel.tema-natal {
+  background:
+    radial-gradient(900px 420px at 100% 0, rgba(220, 38, 38, 0.14), transparent 65%),
+    radial-gradient(800px 480px at 0 100%, rgba(22, 163, 74, 0.14), transparent 65%);
+  --premio-cor: #f87171; --premio-borda: rgba(248, 113, 113, 0.45);
+  --premio-fundo: linear-gradient(135deg, rgba(220, 38, 38, 0.16), rgba(22, 163, 74, 0.14));
+}
+:root[data-theme="light"] .sx-painel.tema-natal { --premio-cor: #b91c1c; --premio-borda: rgba(185, 28, 28, 0.35); --premio-fundo: linear-gradient(135deg, rgba(220, 38, 38, 0.1), rgba(22, 163, 74, 0.1)); }
+.tema-natal::before, .tema-natal::after { position: absolute; pointer-events: none; z-index: 0; opacity: 0.55; animation: nt-balanca 6s ease-in-out infinite; }
+.tema-natal::before { content: "❄️"; top: 12px; left: 40%; font-size: 20px; }
+.tema-natal::after { content: "🔔"; top: 42px; left: 60%; font-size: 17px; animation-delay: -3s; }
+@keyframes nt-balanca { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(6px) rotate(8deg); } }
+.tema-natal > * { position: relative; z-index: 1; }
+.tema-natal .px-topo h1::after { content: " 🎄"; }
+.tema-natal .px-topo .px-secao-sub::before { content: "Meta de Natal 🎅 · "; color: var(--premio-cor); font-weight: 600; }
+.tema-natal .px-secao-cab h2::before { content: "🎁 "; font-size: 0.85em; }
+.tema-natal .px-card { border-color: rgba(220, 38, 38, 0.22); }
+.tema-natal .px-card.px-destaque { background: linear-gradient(135deg, rgba(220, 38, 38, 0.18), rgba(22, 163, 74, 0.15)), var(--surface); border-color: rgba(220, 38, 38, 0.45); }
+.tema-natal .px-progresso-barra:not(.completo), .tema-natal .px-barra { background: linear-gradient(90deg, #dc2626, #16a34a); }
+.tema-natal .mt-com-premio { border-color: rgba(220, 38, 38, 0.55); box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.15), 0 0 28px rgba(220, 38, 38, 0.12); }
+.nt-faixa { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #7f1d1d; background: #fef2f2; border: 1px solid #fca5a5; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); margin: 0 4px; }
+.nt-treno { display: flex; align-items: center; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .tema-natal::before, .tema-natal::after { animation: none; } }
+@media (max-width: 860px) { .tema-natal::before, .tema-natal::after { display: none; } }
+
 .mt-premio-corpo { flex: 1; min-width: 0; }
 .mt-premio-meta { margin-top: 10px; }
 .mt-premio-meta .px-progresso { margin-top: 6px; }
@@ -911,7 +937,7 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 
 /* Meus atendimentos (atendimentos.js) */
 .atd-raiz { max-width: none; }
-.atd-raiz.tema-viagem .px-topo h1::after { content: " 💼"; }
+.atd-raiz.tema-viagem .px-topo h1::after, .atd-raiz.tema-natal .px-topo h1::after { content: " 💼"; }
 @media (min-width: 1100px) {
   .atd-raiz .atd-pendentes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .atd-raiz .atd-colunas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1160,7 +1186,7 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
     radial-gradient(800px 460px at 0 100%, rgba(34, 211, 238, 0.1), transparent 65%);
 }
 .dc-topo h1::before { content: "🏁 "; }
-.dc-raiz.tema-viagem .px-topo h1::after, .dc-raiz.tema-halloween .px-topo h1::after { content: " 🏎️"; }
+.dc-raiz.tema-viagem .px-topo h1::after, .dc-raiz.tema-halloween .px-topo h1::after, .dc-raiz.tema-natal .px-topo h1::after { content: " 🏎️"; }
 .dc-topo-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 
 .dc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
@@ -1259,7 +1285,7 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 
 /* ---------- Negócios › Documentações (documentacoes.js) ---------- */
 .sx-painel.dd-raiz { max-width: none; }
-.dd-raiz.tema-viagem .px-topo h1::after, .dd-raiz.tema-halloween .px-topo h1::after { content: " 📄"; }
+.dd-raiz.tema-viagem .px-topo h1::after, .dd-raiz.tema-halloween .px-topo h1::after, .dd-raiz.tema-natal .px-topo h1::after { content: " 📄"; }
 .dd-topo-acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .dd-bloco { margin-bottom: 16px; padding: 14px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
 .dd-bloco-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
