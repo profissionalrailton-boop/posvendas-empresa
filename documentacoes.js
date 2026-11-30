@@ -302,25 +302,45 @@ function ddPainelPrevisao(x, raiz, recarregar = carregarDocumentacoes) {
 
 // ---------- comentários do card do cliente no Pipeline (sql/059: card ligado à documentação ou mesmo telefone) ----------
 async function ddComentarios(x) {
-  const corpo = el("div", { class: "dd-coments" }, el("p", { class: "pv-muted" }, "Carregando comentários…"));
-  dcModal(`💬 Comentários: ${x.cliente || "cliente"}`, "Tudo o que foi comentado no card do cliente no Pipeline", [corpo]);
+  const lista = el("div", { class: "dd-coments" }, el("p", { class: "pv-muted" }, "Carregando comentários…"));
+  // comentar daqui grava no card do Pipeline (sql/060)
+  const texto = el("textarea", { class: "ap-input dd-coment-txt", rows: "2", maxlength: "2000", placeholder: "Escreva um comentário para o card do cliente…" });
+  const enviar = el("button", { type: "button", class: "btn btn-primary btn-sm" }, "Comentar");
+  const novo = el("div", { class: "dd-coment-novo" }, [texto, enviar]);
+  dcModal(`💬 Comentários: ${x.cliente || "cliente"}`, "Tudo o que foi comentado no card do cliente no Pipeline", [novo, lista]);
+  const pintar = (data) => {
+    lista.innerHTML = "";
+    if (!data.length) { lista.appendChild(el("p", { class: "px-vazio" }, "Nenhum comentário no Pipeline para este cliente.")); return; }
+    const cards = [...new Set(data.map((m) => m.card_id))];
+    data.forEach((m) => {
+      // mais de um card com o mesmo telefone: cada comentário diz de qual card veio
+      const robo = !String(m.autor || "").includes("@");
+      const nome = (m.autor_nome || String(m.autor || "").split("@")[0]).replace(" 🤖", "");
+      lista.appendChild(el("div", { class: "dd-coment" }, [
+        el("div", { class: "dd-coment-cab" }, [
+          el("strong", {}, (robo ? "🤖 " : "") + nome),
+          el("small", {}, dcDataHora(m.em) + (m.editado_em ? " · editado" : "") + (cards.length > 1 ? ` · card ${m.card_nome}${m.card_vendedor ? " (" + dcPrimeiro(m.card_vendedor) + ")" : ""}` : "")),
+        ]),
+        el("p", {}, m.texto),
+      ]));
+    });
+  };
+  const comentar = async () => {
+    const t = texto.value.trim();
+    if (!t) { texto.focus(); return; }
+    enviar.disabled = true; texto.disabled = true;
+    const { data, error } = await sb.rpc("doc_comentar", { p_id: x.id, p_texto: t });
+    enviar.disabled = false; texto.disabled = false;
+    if (error) { showToast("Não foi possível comentar: " + error.message); return; }
+    texto.value = "";
+    showToast("Comentário salvo no card do Pipeline.");
+    pintar(data || []);
+  };
+  enviar.addEventListener("click", comentar);
+  texto.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) comentar(); });
   const { data, error } = await sb.rpc("doc_comentarios", { p_id: x.id });
-  corpo.innerHTML = "";
-  if (error) { corpo.appendChild(el("p", { class: "auth-error" }, "Não foi possível carregar: " + error.message)); return; }
-  if (!data.length) { corpo.appendChild(el("p", { class: "px-vazio" }, "Nenhum comentário no Pipeline para este cliente.")); return; }
-  const cards = [...new Set(data.map((m) => m.card_id))];
-  data.forEach((m) => {
-    // mais de um card com o mesmo telefone: cada comentário diz de qual card veio
-    const robo = !String(m.autor || "").includes("@");
-    const nome = (m.autor_nome || String(m.autor || "").split("@")[0]).replace(" 🤖", "");
-    corpo.appendChild(el("div", { class: "dd-coment" }, [
-      el("div", { class: "dd-coment-cab" }, [
-        el("strong", {}, (robo ? "🤖 " : "") + nome),
-        el("small", {}, dcDataHora(m.em) + (m.editado_em ? " · editado" : "") + (cards.length > 1 ? ` · card ${m.card_nome}${m.card_vendedor ? " (" + dcPrimeiro(m.card_vendedor) + ")" : ""}` : "")),
-      ]),
-      el("p", {}, m.texto),
-    ]));
-  });
+  if (error) { lista.innerHTML = ""; lista.appendChild(el("p", { class: "auth-error" }, "Não foi possível carregar: " + error.message)); return; }
+  pintar(data || []);
 }
 
 // ---------- ações ----------
