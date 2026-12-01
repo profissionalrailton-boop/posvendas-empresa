@@ -60,13 +60,15 @@ async function carregarDocumentacoes() {
   desenharDocumentacoes(raiz);
 }
 
-// "Levantando entrada" (sql/059): o cliente está juntando a entrada
-const ddBuscarEntradas = () => sb.from("doc_corrida").select("id").eq("levantando_entrada", true).range(0, 4999);
+// "Levantando entrada" (sql/059): o cliente está juntando a entrada · "Aprovado" (sql/071): o vendedor aprovou no card do Pipeline
+const ddBuscarEntradas = () => sb.from("doc_corrida").select("id, levantando_entrada, aprovado_em").or("levantando_entrada.eq.true,aprovado_em.not.is.null").range(0, 4999);
 function ddMarcarEntradas(lista, linhas) {
-  const ids = new Set((linhas || []).map((x) => x.id));
-  lista.forEach((x) => { x.entrada = ids.has(x.id); });
+  const por = new Map((linhas || []).map((x) => [x.id, x]));
+  lista.forEach((x) => { const l = por.get(x.id); x.entrada = !!(l && l.levantando_entrada); x.aprovado_em = (l && l.aprovado_em) || null; });
   return lista;
 }
+const ddSeloAprovado = (x) => x.aprovado_em ? el("span", { class: "dd-chip aprovado", title: "Aprovado no Pipeline em " + dcDataHora(x.aprovado_em) }, "✅ Aprovado") : null;
+const ddDiaAprovado = (iso) => ddDiaMes(new Date(new Date(iso).getTime() - DC_OFFSET).toISOString());
 
 function ddResumo(lista) {
   const fechadas = lista.filter((x) => x.venda_id);
@@ -160,7 +162,7 @@ function desenharDocumentacoes(raiz) {
       ]),
       aberto ? el("ul", { class: "dd-docs" }, lista.slice().sort((a, b) => new Date(b.em) - new Date(a.em)).map((x) => el("li", {}, [
         el("div", { class: "dd-doc-info" }, [
-          el("strong", {}, x.cliente || "Cliente sem nome"),
+          el("strong", {}, [x.cliente || "Cliente sem nome", ddSeloAprovado(x)]),
           el("small", {}, [dcDataHora(x.em), x.telefone ? ddTel(x.telefone) : null, x.valor ? ddMoeda.format(x.valor) : null, x.origem === "crm" ? "CRM" : "manual"].filter(Boolean).join(" · ")),
         ]),
         x.venda_id
@@ -211,6 +213,7 @@ function ddBlocoPrevisao(docs, raiz) {
   const semana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const rotulo = (iso, i) => i === 0 ? "Hoje" : i === 1 ? "Amanhã" : `${semana[new Date(iso + "T12:00:00Z").getUTCDay()]}, ${ddDiaMes(iso)}`;
   const entrada = docs.filter((x) => x.vendedor && !x.venda_id && !x.desistiu && x.entrada).sort((a, b) => (Number(b.valor) || 0) - (Number(a.valor) || 0));
+  const aprovados = docs.filter((x) => x.vendedor && !x.venda_id && !x.desistiu && x.aprovado_em).sort((a, b) => new Date(b.aprovado_em) - new Date(a.aprovado_em));
   const abertas = docs.filter((x) => x.vendedor && !x.venda_id && !x.desistiu && !x.entrada && x.previsao);
   const prox = abertas.filter((x) => x.previsao >= dias[0] && x.previsao <= dias[2]);
   const vencidas = abertas.filter((x) => x.previsao < hoje);
@@ -230,6 +233,15 @@ function ddBlocoPrevisao(docs, raiz) {
       ? el("ul", { class: "dd-prev-lista" }, entrada.map((x) => itemPrev(x, x.previsao ? "prev. " + ddDiaMes(x.previsao) : null)))
       : el("p", { class: "dd-prev-nada" }, "Ninguém juntando entrada agora"),
   ]);
+  const colAprovados = el("div", { class: "dd-prev-dia dd-prev-aprovado-col" + (aprovados.length ? "" : " vazio") }, [
+    el("div", { class: "dd-prev-dia-cab" }, [
+      el("strong", {}, "✅ Aprovados"),
+      el("small", {}, aprovados.length ? `${aprovados.length} · ${ddMoeda.format(soma(aprovados))}` : "nenhum"),
+    ]),
+    aprovados.length
+      ? el("ul", { class: "dd-prev-lista" }, aprovados.map((x) => itemPrev(x, "aprovado " + ddDiaAprovado(x.aprovado_em))))
+      : el("p", { class: "dd-prev-nada" }, "Nenhum cliente aprovado esperando fechar"),
+  ]);
   const colunas = el("div", { class: "dd-prev-dias" }, dias.map((iso, i) => {
     const doDia = prox.filter((x) => x.previsao === iso).sort((a, b) => (Number(b.valor) || 0) - (Number(a.valor) || 0));
     return el("div", { class: "dd-prev-dia" + (doDia.length ? "" : " vazio") }, [
@@ -241,7 +253,7 @@ function ddBlocoPrevisao(docs, raiz) {
         ? el("ul", { class: "dd-prev-lista" }, doDia.map((x) => itemPrev(x)))
         : el("p", { class: "dd-prev-nada" }, "Sem previsão para este dia"),
     ]);
-  }).concat([colEntrada]));
+  }).concat([colEntrada, colAprovados]));
 
   return el("section", { class: "dd-bloco dd-prev-bloco" }, [
     el("div", { class: "dd-bloco-cab" }, [
@@ -252,6 +264,7 @@ function ddBlocoPrevisao(docs, raiz) {
       el("div", {}, [el("strong", {}, String(prox.length)), el("small", {}, prox.length === 1 ? "cliente previsto" : "clientes previstos")]),
       el("div", {}, [el("strong", {}, total ? ddMoeda.format(total) : "—"), el("small", {}, "em valor de bem")]),
       el("div", { class: "entrada" }, [el("strong", {}, String(entrada.length)), el("small", {}, "levantando entrada")]),
+      el("div", { class: "aprovado" }, [el("strong", {}, String(aprovados.length)), el("small", {}, aprovados.length === 1 ? "aprovado" : "aprovados")]),
       vencidas.length
         ? el("div", { class: "alerta" }, [el("strong", {}, String(vencidas.length)), el("small", {}, vencidas.length === 1 ? "previsão vencida sem venda" : "previsões vencidas sem venda")])
         : null,
@@ -479,7 +492,7 @@ function desenharMinhasDocs(raiz) {
     el("div", { class: "dd-bloco-cab" }, [el("h2", { class: "dd-h2" }, "Documentações do período"), el("small", {}, `${lista.length}`)]),
     lista.length ? el("ul", { class: "dd-docs md-docs" }, lista.map((x) => el("li", {}, [
       el("div", { class: "dd-doc-info" }, [
-        el("strong", {}, x.cliente || "Cliente sem nome"),
+        el("strong", {}, [x.cliente || "Cliente sem nome", ddSeloAprovado(x)]),
         el("small", {}, [dcDataHora(x.em), x.telefone ? ddTel(x.telefone) : null, x.valor ? ddMoeda.format(x.valor) : null].filter(Boolean).join(" · ")),
       ]),
       x.venda_id

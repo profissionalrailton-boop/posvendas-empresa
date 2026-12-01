@@ -61,15 +61,16 @@ async function carregarPipeline() {
   ppAoVivo();
   if (!raiz.childElementCount) raiz.appendChild(el("div", { class: "px-carregando" }, "Abrindo o pipeline…"));
   if (!ppFiltro) ppFiltro = ppFiltrosVazios();
-  const [c, e, ce, f, v, cm] = await Promise.all([
+  const [c, e, ce, f, v, cm, ap] = await Promise.all([
     ppTudo(() => sb.from("pipe_cards").select("*").order("id")),
     sb.from("pipe_etiquetas").select("*").order("nome"),
     ppTudo(() => sb.from("pipe_card_etiquetas").select("card_id, etiqueta_id").order("card_id").order("etiqueta_id")),
     sb.from("vendedor_fotos").select("vendedor, foto_url"),
     sb.from("administrativo_vendedores").select("nome, ativo").order("nome"),
     ppTudo(() => sb.from("pipe_comentarios").select("card_id").order("id")),
+    ppTudo(() => sb.from("doc_corrida").select("id, aprovado_em").not("aprovado_em", "is", null).order("id")),
   ]);
-  const erro = [c, e, ce, f, v, cm].find((r) => r.error);
+  const erro = [c, e, ce, f, v, cm, ap].find((r) => r.error);
   if (erro) { raiz.innerHTML = ""; raiz.appendChild(el("div", { class: "empty-state" }, "Não foi possível abrir o pipeline: " + erro.error.message)); return; }
   const cardEtiq = new Map();
   ce.data.forEach((x) => { if (!cardEtiq.has(x.card_id)) cardEtiq.set(x.card_id, new Set()); cardEtiq.get(x.card_id).add(x.etiqueta_id); });
@@ -78,6 +79,7 @@ async function carregarPipeline() {
   pp = {
     cards: c.data,
     comentarios,
+    aprovados: new Map(ap.data.map((x) => [x.id, x.aprovado_em])), // doc_id → quando foi aprovado
     etiquetas: e.data,
     cardEtiq,
     fotos: new Map(f.data.map((x) => [x.vendedor, x.foto_url])),
@@ -359,6 +361,20 @@ function ppSeloParado(x) {
   return el("span", { class: "pp-selo" + cls, title: "Dias sem atividade (mudar de etapa ou comentar zera)" }, d === 0 ? "Hoje" : d === 1 ? "Ontem" : `${d} dias`);
 }
 
+// "✅ Aprovado" (sql/071): liberado quando o card já entrou em Documentação (tem doc_id) e ainda não fechou
+const PP_ETAPAS_APROVAR = ["documentacao", "negociacao"];
+const ppAprovadoEm = (x) => (x.doc_id && pp.aprovados && pp.aprovados.get(x.doc_id)) || null;
+async function ppAprovar(c, ligar, botao) {
+  if (!ligar && !confirm(`Desfazer a aprovação de ${c.nome}?`)) return false;
+  if (botao) botao.disabled = true;
+  const { data, error } = await sb.rpc("pipe_aprovar", { p_card: c.id, p_ligado: ligar });
+  if (botao) botao.disabled = false;
+  if (error) { showToast("Não foi possível salvar: " + error.message); return false; }
+  if (data) pp.aprovados.set(c.doc_id, data); else pp.aprovados.delete(c.doc_id);
+  showToast(ligar ? `✅ ${c.nome} aprovado — já aparece em Documentações.` : `Aprovação de ${c.nome} desfeita.`);
+  return true;
+}
+
 function ppCartao(x) {
   const nCom = pp.comentarios.get(x.id) || 0;
   const zap = ppWhats(x.telefone);
@@ -371,6 +387,7 @@ function ppCartao(x) {
     ]),
     el("strong", { class: "pp-card-nome" }, x.nome),
     x.tipo_bem ? el("small", { class: "pp-card-info" }, x.tipo_bem) : null,
+    ppAprovadoEm(x) ? el("span", { class: "pp-aprovado-selo", title: "Aprovado em " + dcDataHora(ppAprovadoEm(x)) }, "✅ Aprovado") : null,
     x.reuniao_em && (x.etapa === "agendamento" || x.etapa === "reuniao") ? el("small", { class: "pp-card-reuniao" }, `📅 ${dcDataHora(x.reuniao_em)}`) : null,
     el("div", { class: "pp-card-meio" }, [
       ppEtiquetasDoCard(x) || el("span"),
@@ -580,6 +597,12 @@ function ppAbrirCard(c) {
 
   const rodape = el("footer", { class: "pp-cm-rodape" }, [
     c.etapa !== "perdido" && c.etapa !== "fechado" ? el("button", { type: "button", class: "btn pp-perdeu", onclick: () => { fechar(); ppModalPerdeu(c); } }, "✕ Perdeu") : null,
+    c.doc_id && PP_ETAPAS_APROVAR.includes(c.etapa)
+      ? el("button", { type: "button", class: "btn pp-aprovar" + (ppAprovadoEm(c) ? " ligado" : ""), "aria-pressed": String(!!ppAprovadoEm(c)),
+          title: ppAprovadoEm(c) ? "Aprovado em " + dcDataHora(ppAprovadoEm(c)) + " — clique para desfazer" : "Marcar o cliente como aprovado",
+          onclick: async (e) => { if (await ppAprovar(c, !ppAprovadoEm(c), e.currentTarget)) { fechar(); desenharPipeline(document.getElementById("sx-pipeline")); } } },
+          ppAprovadoEm(c) ? "✅ Aprovado" : "✅ Aprovar")
+      : null,
     c.etapa !== "fechado" ? el("button", { type: "button", class: "btn pp-ganhou", onclick: async () => { fechar(); await ppMover(c, "fechado"); } }, "✓ Ganhou") : null,
     ppDono() ? el("button", { type: "button", class: "icon-btn", title: "Excluir card", "aria-label": `Excluir ${c.nome}`, onclick: async () => {
       if (!confirm(`Excluir o card de ${c.nome}? Os comentários e o histórico também somem.`)) return;
