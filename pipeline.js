@@ -862,11 +862,12 @@ const PIPE_TIPOS_DIST = ["Imóvel", "Automóvel", "Moto", "Caminhão", "Máquina
 const PIPE_EMOJI_DIST = { "Caminhão": "🚚", "Máquina": "🚜" };
 async function ppModalDistribuicao() {
   const [d, l] = await Promise.all([
-    sb.from("pipe_distribuicao").select("tipo, vendedor"),
+    sb.from("pipe_distribuicao").select("tipo, vendedor, peso"),
     sb.from("pipe_liberados").select("vendedor").order("vendedor"),
   ]);
   if (d.error || l.error) { showToast("Não foi possível abrir a distribuição: " + (d.error || l.error).message); return; }
   const marcado = new Set(d.data.map((x) => `${x.tipo}|${x.vendedor}`));
+  const peso = new Map(d.data.map((x) => [`${x.tipo}|${x.vendedor}`, x.peso || 1])); // 2 = recebe o dobro (sql/067)
   const vendedores = l.data.map((x) => x.vendedor);
   const tabela = el("table", { class: "pp-dist" });
   const pintar = () => {
@@ -876,15 +877,27 @@ async function ppModalDistribuicao() {
       el("td", {}, el("span", { class: "pp-card-vend" }, [avatarPerfil(v, pp.fotos.get(v), "pp-foto"), v])),
       ...PIPE_TIPOS_DIST.map((t) => {
         const k = `${t}|${v}`;
-        return el("td", {}, el("input", { type: "checkbox", checked: marcado.has(k) ? "" : null, "aria-label": `${v} recebe ${t}`, onchange: async (e) => {
+        const dobro = marcado.has(k) ? el("button", { type: "button", class: "pp-dist-peso" + (peso.get(k) === 2 ? " on" : ""),
+          title: peso.get(k) === 2 ? "Recebe o dobro — clique para voltar ao normal" : "Clique para receber o dobro",
+          "aria-pressed": peso.get(k) === 2 ? "true" : "false", "aria-label": `${v} recebe o dobro de ${t}`,
+          onclick: async (e) => {
+            const novo = peso.get(k) === 2 ? 1 : 2;
+            e.currentTarget.disabled = true;
+            const r = await sb.from("pipe_distribuicao").update({ peso: novo }).eq("tipo", t).eq("vendedor", v);
+            if (r.error) { showToast("Não foi possível salvar: " + r.error.message); pintar(); return; }
+            peso.set(k, novo);
+            pintar();
+          } }, "2×") : null;
+        return el("td", {}, [el("input", { type: "checkbox", checked: marcado.has(k) ? "" : null, "aria-label": `${v} recebe ${t}`, onchange: async (e) => {
           const liga = e.target.checked;
           e.target.disabled = true;
           const r = liga ? await sb.from("pipe_distribuicao").insert({ tipo: t, vendedor: v }) : await sb.from("pipe_distribuicao").delete().eq("tipo", t).eq("vendedor", v);
           e.target.disabled = false;
           if (r.error) { e.target.checked = !liga; showToast("Não foi possível salvar: " + r.error.message); return; }
           liga ? marcado.add(k) : marcado.delete(k);
+          peso.set(k, 1);
           pintar();
-        } }));
+        } }), dobro]);
       }),
     ]))));
     tabela.appendChild(el("tfoot", {}, el("tr", {}, [el("td", {}, "Recebem"), ...PIPE_TIPOS_DIST.map((t) => {
@@ -893,7 +906,7 @@ async function ppModalDistribuicao() {
     })])));
   };
   pintar();
-  dcModal("Distribuição de leads novos", "Leads que chegam do SDR, follow-up, Instagram e formulário caem em rodízio entre os marcados de cada tipo. Se ninguém estiver marcado, o rodízio é entre todos.", [
+  dcModal("Distribuição de leads novos", "Leads que chegam do SDR, follow-up, Instagram e formulário caem em rodízio entre os marcados de cada tipo. Ligue o 2× para o vendedor receber o dobro daquele tipo. Se ninguém estiver marcado, o rodízio é entre todos.", [
     el("div", { class: "pp-dist-wrap" }, tabela),
   ]);
 }
