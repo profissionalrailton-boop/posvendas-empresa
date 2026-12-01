@@ -101,10 +101,23 @@ function linhaMeta(rotulo, feito, meta) {
   ]);
 }
 
+// meta de período menor que o mês (sql/061: "ate"): "1ª quinzena · 01 a 15/12"; mês inteiro → null
+function periodoMeta(r) {
+  if (!r || !r.ate || !r.mes) return null;
+  const [ano, mes, dIni] = String(r.mes).slice(0, 10).split("-").map(Number);
+  const dFim = Number(String(r.ate).slice(8, 10));
+  const ultimo = new Date(ano, mes, 0).getDate();
+  if (dIni === 1 && dFim >= ultimo) return null;
+  const mm = String(mes).padStart(2, "0");
+  const nome = dIni === 1 && dFim === 15 ? "1ª quinzena" : dIni === 16 && dFim === ultimo ? "2ª quinzena" : "Período da meta";
+  return `${nome} · ${String(dIni).padStart(2, "0")} a ${String(dFim).padStart(2, "0")}/${mm}`;
+}
+
 // quadro de uma meta coletiva (empresa ou equipe) com Parcelinha e Adesão
 function cardColetiva(titulo, d, opts = {}) {
   const c = el("div", { class: "px-card mt-card" + (opts.destaque ? " px-destaque" : "") + (opts.premio ? " mt-com-premio" : "") }, [
     el("div", { class: "px-titulo" }, titulo),
+    opts.periodo ? el("div", { class: "mt-periodo" }, `📅 ${opts.periodo}`) : null,
     el("div", { class: "px-sub" }, d ? `${num.format(d.qtd || 0)} venda${d.qtd === 1 ? "" : "s"} · ${brl2.format((Number(d.feito_p) || 0) + (Number(d.feito_a) || 0))} no total` : "—"),
   ]);
   if (d) {
@@ -118,9 +131,10 @@ function cardColetiva(titulo, d, opts = {}) {
 // quadros da empresa e das equipes (a equipe do próprio login primeiro)
 function blocoColetivas(r, { soEquipe = false } = {}) {
   const equipes = [...(r.equipes || [])].sort((a, b) => (a.alvo === r.equipe ? -1 : b.alvo === r.equipe ? 1 : a.alvo.localeCompare(b.alvo)));
-  const cardsEquipes = equipes.map((e) => cardColetiva(`Equipe ${e.alvo}`, e, { destaque: e.alvo === r.equipe && r.papel !== "diretoria" }));
+  const periodo = periodoMeta(r);
+  const cardsEquipes = equipes.map((e) => cardColetiva(`Equipe ${e.alvo}`, e, { destaque: e.alvo === r.equipe && r.papel !== "diretoria", periodo }));
   const premio = PREMIOS_EMPRESA[String(r.mes || "").slice(0, 7)];
-  const cardEmpresa = soEquipe ? null : cardColetiva("Infinity · empresa", r.empresa, { destaque: r.papel === "diretoria", premio });
+  const cardEmpresa = soEquipe ? null : cardColetiva("Infinity · empresa", r.empresa, { destaque: r.papel === "diretoria", premio, periodo });
   // diretoria: empresa primeiro; vendedor/supervisor: a própria equipe primeiro
   return el("div", { class: "px-grid px-duplo" }, r.papel === "diretoria" ? [cardEmpresa, ...cardsEquipes] : [...cardsEquipes, cardEmpresa]);
 }

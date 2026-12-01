@@ -330,7 +330,18 @@ async function painelRitmo(hoje) {
     const faixa = minC && maxC && cenarios.length > 1 ? ` · entre ${compactoBRL(minC.v)} (ritmo de ${minC.x.curto}) e ${compactoBRL(maxC.v)} (ritmo de ${maxC.x.curto})` : "";
     cards.push(card("Projeção de fechamento", brl0.format(projecao),
       `até o dia ${dia} costuma sair ${pctFmt(parte * 100)} do mês${faixa}`, { destaque: true }));
-    if (meta > 0) {
+    const periodo = metas ? periodoMeta(metas) : null;
+    if (meta > 0 && periodo) {
+      // meta de quinzena (sql/061): compara o que já saiu no período com a meta, sem projetar o mês inteiro
+      const feito = (Number(metas.empresa.feito_p) || 0) + (Number(metas.empresa.feito_a) || 0);
+      const fimDia = Number(String(metas.ate).slice(8, 10));
+      const diasRest = Math.max(0, fimDia - dia);
+      const pct = (feito / meta) * 100;
+      const falta = Math.max(0, meta - feito);
+      cards.push(card(`Meta da ${periodo.replace(" · ", " (")})`, pctFmt(pct),
+        `meta ${compactoBRL(meta)} · ${falta > 0 ? `faltam ${compactoBRL(falta)}${dia <= fimDia && diasRest + 1 > 0 ? ` (${compactoBRL(falta / (diasRest + 1))} por dia até o dia ${fimDia})` : " · período encerrado"}` : "meta batida 🎉"}`,
+        { status: pct >= 100 ? "bom" : dia > fimDia ? "critico" : pct >= ((dia / fimDia) * 100) * 0.8 ? "atencao" : "critico" }));
+    } else if (meta > 0) {
       const pctMeta = (projecao / meta) * 100;
       const falta = Math.max(0, meta - ateHoje);
       cards.push(card("Projeção × meta do mês", pctFmt(pctMeta),
