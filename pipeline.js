@@ -385,9 +385,10 @@ function ppCartao(x) {
       ppSeloParado(x),
       x.telefone ? el("a", { class: "pp-card-tel", href: `tel:${ppTelDigitos(x.telefone)}`, onclick: parar }, `📞 ${ddTel(x.telefone)}`) : null,
     ]),
-    el("strong", { class: "pp-card-nome" }, x.nome),
+    el("strong", { class: "pp-card-nome" }, [x.nome,
+      ppAprovadoEm(x) ? el("span", { class: "pp-aprovado-bola", tabindex: "0", role: "img", "aria-label": "Aprovado em " + dcDataHora(ppAprovadoEm(x)),
+        "data-dica": "✅ Aprovado · " + dcDataHora(ppAprovadoEm(x)) }) : null]),
     x.tipo_bem ? el("small", { class: "pp-card-info" }, x.tipo_bem) : null,
-    ppAprovadoEm(x) ? el("span", { class: "pp-aprovado-selo", title: "Aprovado em " + dcDataHora(ppAprovadoEm(x)) }, "✅ Aprovado") : null,
     x.reuniao_em && (x.etapa === "agendamento" || x.etapa === "reuniao") ? el("small", { class: "pp-card-reuniao" }, `📅 ${dcDataHora(x.reuniao_em)}`) : null,
     el("div", { class: "pp-card-meio" }, [
       ppEtiquetasDoCard(x) || el("span"),
