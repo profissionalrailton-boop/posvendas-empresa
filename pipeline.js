@@ -227,7 +227,32 @@ function ppSelVendedor(raiz) {
   return el("span", { class: "pp-vend-wrap" }, [campo, lista]);
 }
 
+// redesenhar o quadro (comentar, mover, atualização ao vivo) não pode jogar a tela para o topo:
+// guarda a rolagem da página, do quadro (lado) e de cada coluna, e devolve depois de redesenhar
+function ppGuardarRolagem(raiz) {
+  const q = raiz.querySelector(".pp-quadro");
+  return {
+    pagina: raiz.scrollTop,
+    quadro: q ? q.scrollLeft : 0,
+    colunas: new Map([...raiz.querySelectorAll(".pp-col")].map((c) => [c.className, (c.querySelector(".pp-col-corpo") || {}).scrollTop || 0])),
+    lista: (raiz.querySelector(".pp-rec-lista") || {}).scrollTop || 0,
+  };
+}
+function ppVoltarRolagem(raiz, r) {
+  if (!r) return;
+  raiz.scrollTop = r.pagina;
+  const q = raiz.querySelector(".pp-quadro");
+  if (q) q.scrollLeft = r.quadro;
+  raiz.querySelectorAll(".pp-col").forEach((c) => { const y = r.colunas.get(c.className.replace(" alvo", "")); const corpo = c.querySelector(".pp-col-corpo"); if (corpo && y) corpo.scrollTop = y; });
+  const l = raiz.querySelector(".pp-rec-lista");
+  if (l && r.lista) l.scrollTop = r.lista;
+}
 function desenharPipeline(raiz) {
+  const rolagem = raiz.childElementCount ? ppGuardarRolagem(raiz) : null;
+  ppDesenharPipeline(raiz);
+  ppVoltarRolagem(raiz, rolagem);
+}
+function ppDesenharPipeline(raiz) {
   raiz.innerHTML = "";
   raiz.appendChild(el("div", { class: "px-topo pp-topo" }, [
     el("div", {}, [
