@@ -858,7 +858,7 @@ function ppAoVivo() {
 }
 
 // ---------- distribuição dos leads novos (n8n → pipe_n8n_lead): quem entra no rodízio de cada tipo do bem ----------
-const PIPE_TIPOS_DIST = ["Imóvel", "Automóvel", "Moto", "Caminhão", "Máquina", "Outro"]; // Caminhão e Máquina viram "Pesados" no card
+const PIPE_TIPOS_DIST = ["Imóvel", "Automóvel", "Caminhão", "Máquina", "Outro"]; // Caminhão e Máquina viram "Pesados" no card; Moto entra no rodízio de Automóvel (sql/068)
 const PIPE_EMOJI_DIST = { "Caminhão": "🚚", "Máquina": "🚜" };
 async function ppModalDistribuicao() {
   const [d, l] = await Promise.all([
@@ -906,7 +906,7 @@ async function ppModalDistribuicao() {
     })])));
   };
   pintar();
-  dcModal("Distribuição de leads novos", "Leads que chegam do SDR, follow-up, Instagram e formulário caem em rodízio entre os marcados de cada tipo. Ligue o 2× para o vendedor receber o dobro daquele tipo. Se ninguém estiver marcado, o rodízio é entre todos.", [
+  dcModal("Distribuição de leads novos", "Leads que chegam do SDR, follow-up, Instagram e formulário caem em rodízio entre os marcados de cada tipo. Lead de moto entra no rodízio de Automóvel. Ligue o 2× para o vendedor receber o dobro daquele tipo. Se ninguém estiver marcado, o rodízio é entre todos.", [
     el("div", { class: "pp-dist-wrap" }, tabela),
   ]);
 }
