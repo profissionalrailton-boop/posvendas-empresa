@@ -35,14 +35,17 @@ const ppDono = () => !!(ppAcesso && ppAcesso.dono);
 const ppParaLocal = (iso) => (iso ? new Date(new Date(iso).getTime() - DC_OFFSET).toISOString().slice(0, 16) : "");
 const ppDeLocal = (v) => (v ? new Date(new Date(v + ":00Z").getTime() + DC_OFFSET).toISOString() : null);
 
-// o banco devolve no máximo 1000 linhas por consulta: busca de 1000 em 1000 até acabar
+// o banco devolve no máximo 1000 linhas por consulta: busca de 1000 em 1000 até acabar,
+// 4 páginas por vez em paralelo (antes era uma atrás da outra)
 async function ppTudo(consulta) {
   const tudo = [];
-  for (let ini = 0; ; ini += 1000) {
-    const { data, error } = await consulta().range(ini, ini + 999);
-    if (error) return { data: null, error };
-    tudo.push(...data);
-    if (data.length < 1000) return { data: tudo, error: null };
+  for (let ini = 0; ; ini += 4000) {
+    const paginas = await Promise.all([0, 1, 2, 3].map((k) => consulta().range(ini + k * 1000, ini + k * 1000 + 999)));
+    for (const { data, error } of paginas) {
+      if (error) return { data: null, error };
+      tudo.push(...data);
+      if (data.length < 1000) return { data: tudo, error: null };
+    }
   }
 }
 
