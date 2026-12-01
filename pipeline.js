@@ -968,6 +968,7 @@ async function ppChecarLembretes() {
     ppAcesso = { ...data, email: perms.email };
   }
   ppAvisoLeads();
+  ppAvisoComentarios();
   if (!ppAcesso.vendedor) return; // o dono não recebe lembrete de todos
   const agora = Date.now();
   const { data, error } = await sb.from("pipe_reunioes").select("id, cliente, quando, tipo, obs")
@@ -987,6 +988,62 @@ async function ppChecarLembretes() {
 }
 setInterval(ppChecarLembretes, 60000);
 setTimeout(ppChecarLembretes, 8000);
+
+// ---------- aviso de comentário da gestão (sql/064): grande, no meio da tela, só some em "Ler comentário" ----------
+// Vale em qualquer tela do sistema. Pendentes de quando o vendedor estava fora aparecem ao entrar (checagem a cada minuto
+// + aviso ao vivo). Um por vez; o próximo aparece depois que ele fecha o card.
+let ppCanalAvisos = null, ppCanalAvisosEmail = null, ppAvisoNaTela = false;
+function ppAvisoComentarios() {
+  if (!ppAcesso || !ppAcesso.vendedor || ppAcesso.dono) return;
+  if (!ppCanalAvisos || ppCanalAvisosEmail !== perms.email) {
+    if (ppCanalAvisos) sb.removeChannel(ppCanalAvisos);
+    ppCanalAvisosEmail = perms.email;
+    ppCanalAvisos = sb.channel("pipe-avisos-comentario")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "pipe_avisos_comentario" }, () => setTimeout(ppBuscarAvisos, 600))
+      .subscribe();
+  }
+  ppBuscarAvisos();
+}
+async function ppBuscarAvisos() {
+  if (ppAvisoNaTela || !ppAcesso || !ppAcesso.vendedor) return;
+  if (document.querySelector(".pp-cm")) { setTimeout(ppBuscarAvisos, 3000); return; } // card aberto: espera fechar
+  const { data, error } = await sb.rpc("pipe_avisos_pendentes");
+  if (error || !data || !data.length || ppAvisoNaTela) return;
+  ppMostrarAvisoComentario(data[0], data.length);
+}
+function ppMostrarAvisoComentario(a, total) {
+  ppAvisoNaTela = true;
+  const ler = el("button", { type: "button", class: "btn btn-primary pp-avc-ler" }, "📖 Ler comentário");
+  const fundo = el("div", { class: "pp-avc-fundo", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "pp-avc-tit" }, [
+    el("div", { class: "pp-avc" }, [
+      el("div", { class: "pp-avc-icone", "aria-hidden": "true" }, "💬"),
+      el("h2", { id: "pp-avc-tit" }, "Novo comentário da gestão"),
+      el("p", { class: "pp-avc-cliente" }, [el("span", {}, "Cliente "), el("strong", {}, a.cliente || "—")]),
+      el("blockquote", { class: "pp-avc-texto" }, a.texto),
+      el("p", { class: "pp-avc-autor" }, `${a.autor_nome || "Gestão"} · ${dcDataHora(a.em)}${total > 1 ? ` · mais ${total - 1} ${total - 1 === 1 ? "comentário" : "comentários"} esperando` : ""}`),
+      ler,
+    ]),
+  ]);
+  ler.addEventListener("click", async () => {
+    ler.disabled = true;
+    const { error } = await sb.rpc("pipe_aviso_lido", { p_id: a.id });
+    if (error) { ler.disabled = false; showToast("Não foi possível marcar como lido: " + error.message); return; }
+    fundo.remove();
+    ppAvisoNaTela = false;
+    // abre o card do cliente no Pipeline
+    try {
+      if (typeof abrir === "function") abrir("negocios", "pipeline");
+      if (!pp || !pp.cards.some((x) => x.id === a.card_id)) await carregarPipeline();
+      const card = pp && pp.cards.find((x) => x.id === a.card_id);
+      if (card) ppModalCard(card);
+    } catch (e) { /* abrir o card é conveniência */ }
+    setTimeout(ppBuscarAvisos, 1500); // próximo (espera o card fechar)
+  });
+  document.body.appendChild(fundo);
+  ler.focus();
+  try { ppTocarSom(); } catch (e) { /* sem som */ }
+  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Infinity · Comentário da gestão", { body: `${a.cliente || ""}: ${a.texto}` }); } catch (e) { /* sem notificação */ }
+}
 
 // ---------- aviso de lead novo (canto de cima, some em 5 s, com som) ----------
 // vendedor: só os leads que caíram pra ele; dono: todos. Card criado à mão no Sistema (criado_por = e-mail) não avisa,

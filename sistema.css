@@ -1749,3 +1749,19 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .dd-coment-novo { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
 .dd-coment-novo .dd-coment-txt { flex: 1; resize: vertical; min-height: 44px; }
 .mt-periodo { display: inline-block; margin: 2px 0 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--premio-cor, var(--primary-light)); background: var(--surface-2); border: 1px solid var(--border); }
+/* Pipeline: aviso grande de comentário da gestão (só some em "Ler comentário") */
+.pp-avc-fundo { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(4, 5, 9, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: pp-avc-in 0.2s ease-out; }
+.pp-avc { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; text-align: center; padding: 28px 28px 24px; border-radius: 20px;
+  background: linear-gradient(var(--modal-bg, #12131d), var(--modal-bg, #12131d)), var(--bg, #0a0b12); border: 1px solid var(--primary, #8b5cf6); box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18), 0 30px 80px rgba(0, 0, 0, 0.6); }
+.pp-avc-icone { font-size: 46px; line-height: 1; animation: pp-avc-pulo 1.2s ease-in-out infinite; }
+.pp-avc h2 { margin: 10px 0 6px; font-size: 22px; font-weight: 800; color: var(--text); }
+.pp-avc-cliente { margin: 0 0 14px; color: var(--text-muted); font-size: 15px; }
+.pp-avc-cliente strong { color: var(--text); }
+.pp-avc-texto { margin: 0 0 12px; padding: 14px 16px; border-radius: 12px; background: var(--surface-2); border-left: 4px solid var(--primary, #8b5cf6);
+  text-align: left; font-size: 16px; line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.pp-avc-autor { margin: 0 0 18px; font-size: 13px; color: var(--text-muted); }
+.pp-avc-ler { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; }
+@keyframes pp-avc-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pp-avc-pulo { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .pp-avc-fundo, .pp-avc-icone { animation: none; } }
