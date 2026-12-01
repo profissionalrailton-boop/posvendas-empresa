@@ -887,7 +887,7 @@ async function ppModalDistribuicao() {
             if (r.error) { showToast("Não foi possível salvar: " + r.error.message); pintar(); return; }
             peso.set(k, novo);
             pintar();
-          } }, "2×") : null;
+          } }, peso.get(k) === 2 ? "2×" : "1×") : null;
         return el("td", {}, [el("input", { type: "checkbox", checked: marcado.has(k) ? "" : null, "aria-label": `${v} recebe ${t}`, onchange: async (e) => {
           const liga = e.target.checked;
           e.target.disabled = true;
@@ -906,7 +906,7 @@ async function ppModalDistribuicao() {
     })])));
   };
   pintar();
-  dcModal("Distribuição de leads novos", "Leads que chegam do SDR, follow-up, Instagram e formulário caem em rodízio entre os marcados de cada tipo. Lead de moto entra no rodízio de Automóvel. Ligue o 2× para o vendedor receber o dobro daquele tipo. Se ninguém estiver marcado, o rodízio é entre todos.", [
+  dcModal("Distribuição de leads novos", "Leads que chegam do SDR, follow-up, Instagram e formulário caem em rodízio entre os marcados de cada tipo. Lead de moto entra no rodízio de Automóvel. Clique no 1× para virar 2× (recebe o dobro daquele tipo) e no 2× para voltar ao normal. Se ninguém estiver marcado, o rodízio é entre todos.", [
     el("div", { class: "pp-dist-wrap" }, tabela),
   ]);
 }
