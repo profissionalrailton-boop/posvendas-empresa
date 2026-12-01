@@ -58,7 +58,7 @@
     ".rs-q .rs-nome small{display:block;font-size:13px;color:var(--rs-muted);font-weight:600;}",
     ".rs-q .rs-nome{font-size:17px;}",
     ".rs-selo{font-size:22px;font-weight:900;padding:4px 14px;border-radius:12px;background:rgba(212,175,55,.14);color:var(--rs-gold2);}",
-    ".rs-rodape{display:grid;grid-template-columns:1.15fr 2fr;gap:20px;}",
+    ".rs-rodape{display:grid;grid-template-columns:1fr;gap:20px;}",
     ".rs-mini{padding:18px 26px;border-radius:20px;background:rgba(18,37,74,.75);border:1px solid var(--rs-line);min-height:158px;}",
     ".rs-mini h3{font-size:16px;color:var(--rs-muted);text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin-bottom:12px;}",
     ".rs-mix{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:3px;}",
@@ -182,7 +182,7 @@
     }
     h.push("</div></section>");
 
-    // rodapé: mix + rouba prêmio
+    // rodapé: de onde veio a venda (o Rouba Prêmio saiu em 01/12/2026)
     h.push('<section class="rs-rodape"><div class="rs-mini"><h3>De onde veio a venda</h3>');
     var mix = dados.mix || [];
     if (mix.length > 4) {
@@ -195,15 +195,6 @@
       h.push('<div class="rs-leg">' + mix.map(function (x, i) {
         return '<span><i style="background:' + CORES_MIX[i] + '"></i>' + esc((x.administradora + " " + (x.tipo || "")).trim()) + " <b>" + dinheiro(x.total) + "</b></span>";
       }).join("") + "</div>");
-    }
-    h.push("</div>");
-    var rp = dados.rouba_premio;
-    h.push('<div class="rs-mini"><h3>Rouba Prêmio · destaque da semana</h3>');
-    if (!rp || !rp.vendedor) h.push('<div class="rs-vazio">Nenhum prêmio conquistado na semana.</div>');
-    else {
-      var chips = (rp.premios || []).slice(0, 5).map(function (p) { return "<span>" + esc(p.emoji || "🎁") + " " + (num(p.qtd) > 1 ? num(p.qtd) + "× " : "") + esc(p.nome) + "</span>"; }).join("");
-      h.push('<div class="rs-rp">' + foto(dados, rp.vendedor) + '<div class="rs-t"><strong>' + esc(rp.vendedor) + "</strong><p>" + plural(num(rp.metas), "meta batida", "metas batidas") +
-        " na semana" + (num(rp.premios_agora) ? " · está com " + plural(num(rp.premios_agora), "prêmio", "prêmios") : "") + '</p></div><div class="rs-chips">' + chips + "</div></div>");
     }
     h.push("</div></section>");
 

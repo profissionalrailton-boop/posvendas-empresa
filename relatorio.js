@@ -38,7 +38,7 @@ async function carregarRelatorio() {
   raiz.innerHTML = "";
   raiz.appendChild(el("div", { class: "px-carregando" }, "Montando o relatório…"));
   try {
-    await rsCarregarScript("relatorio/modelo.js?v=1", "RelatorioSemanal");
+    await rsCarregarScript("relatorio/modelo.js?v=2", "RelatorioSemanal");
   } catch (e) {
     raiz.innerHTML = "";
     raiz.appendChild(el("div", { class: "empty-state" }, "Não foi possível abrir o modelo do relatório."));

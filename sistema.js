@@ -60,8 +60,6 @@ const GRUPOS = [
       { aba: "corrida", label: "Corrida da documentação", container: "sx-corrida", carregar: () => carregarCorrida() },
       // Meus atendimentos (atendimentos.js): vendedor vê os dele; supervisor, a equipe; diretoria, todos (sql/025)
       { aba: "meusatendimentos", label: "Meus atendimentos", exige: "atendimentos", container: "sx-meus-atendimentos", carregar: () => carregarMeusAtendimentos() },
-      // Rouba prêmio (rouba-premio.js): todos veem; só o Railton edita (sql/021)
-      { aba: "roubapremio", label: "Rouba prêmio", container: "sx-rouba-premio", carregar: () => carregarRoubaPremio() },
       { aba: "relatorio-semanal", label: "Relatório semanal", exige: "gestao", container: "sx-relatorio", carregar: () => carregarRelatorio() },
     ],
   },
