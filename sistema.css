@@ -1785,3 +1785,14 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 @media (max-width: 1300px) { .dd-prev-dias { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .dd-prev-dias { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .dd-prev-dias { grid-template-columns: 1fr; } }
+
+/* ajuste da foto de perfil (foto-perfil.js): arrastar e zoom dentro do círculo */
+.pf-ajuste-fundo { z-index: 3000; }
+.modal-box.pf-ajuste { width: min(380px, 94vw); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.pf-ajuste h3 { margin: 0; font-size: 18px; }
+.pf-ajuste-dica { margin: 0; font-size: 13px; color: var(--text-muted); }
+.pf-ajuste-cv { width: min(300px, 80vw, 48vh); height: min(300px, 80vw, 48vh); border-radius: 14px; background: #000; cursor: grab; touch-action: none; }
+.pf-ajuste-cv:active { cursor: grabbing; }
+.pf-ajuste-linha { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 300px; font-size: 12px; }
+.pf-ajuste-zoom { flex: 1; accent-color: var(--primary); }
+.pf-ajuste-acoes { display: flex; gap: 10px; justify-content: flex-end; width: 100%; }
