@@ -99,12 +99,6 @@ const GRUPOS = [
     itens: [{ aba: "quadrosonhos", label: "Quadro dos sonhos" }],
   },
   {
-    // Aposta entre vendedoras (página desta tela — ver aposta.js): duelo de produção de Adesão, tema de luta.
-    app: "aposta", titulo: "Aposta", exige: "qualquer", unico: true, nativo: true, semMetas: true,
-    container: "sx-aposta", carregar: () => carregarAposta(),
-    itens: [{ aba: "aposta", label: "Aposta" }],
-  },
-  {
     app: "administrativo", titulo: "Administrativo", url: "/administrativo/", exige: "adm",
     itens: [
       { aba: "clientes", label: "Clientes" },
