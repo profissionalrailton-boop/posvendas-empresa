@@ -1802,3 +1802,7 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .dd-nome-cliente:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .dd-nome-cliente:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .dd-nome-cliente:disabled { opacity: 0.6; cursor: progress; }
+
+/* Pipeline: enviar lead para outro vendedor (sql/074) */
+.pp-enviar { background: var(--surface-2, transparent); border: 1px solid var(--border); color: var(--text); }
+.pp-enviar:hover { border-color: var(--primary); color: var(--primary); }

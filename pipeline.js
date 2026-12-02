@@ -604,6 +604,9 @@ function ppAbrirCard(c) {
           onclick: async (e) => { if (await ppAprovar(c, !ppAprovadoEm(c), e.currentTarget)) { fechar(); desenharPipeline(document.getElementById("sx-pipeline")); } } },
           ppAprovadoEm(c) ? "✅ Aprovado" : "✅ Aprovar")
       : null,
+    c.etapa !== "fechado" && (ppDono() || c.vendedor === ppAcesso.vendedor)
+      ? el("button", { type: "button", class: "btn pp-enviar", title: "Passar este lead para outro vendedor", onclick: () => { fechar(); ppModalEnviar(c); } }, "🔁 Enviar para outro vendedor")
+      : null,
     c.etapa !== "fechado" ? el("button", { type: "button", class: "btn pp-ganhou", onclick: async () => { fechar(); await ppMover(c, "fechado"); } }, "✓ Ganhou") : null,
     ppDono() ? el("button", { type: "button", class: "icon-btn", title: "Excluir card", "aria-label": `Excluir ${c.nome}`, onclick: async () => {
       if (!confirm(`Excluir o card de ${c.nome}? Os comentários e o histórico também somem.`)) return;
@@ -814,6 +817,39 @@ function ppModalRedistribuir(raiz) {
     ppRecSel.clear();
     const fora = cards.length - data; // sql/056: nunca volta para quem já estava com o lead / perdeu
     showToast(`${data} lead(s) redistribuído(s) para ${[...escolhidos].map(dcPrimeiro).join(", ")}.` + (fora > 0 ? ` ${fora} ficou(aram) como estava(m): o único vendedor escolhido era o mesmo que já tinha o lead.` : ""));
+    carregarPipeline();
+  });
+}
+
+// ---------- enviar um lead para outro vendedor (sql/074) ----------
+// o dono do card (ou a gestão) escolhe um colega com acesso ao Pipeline; a etapa fica a mesma e o recado vira comentário
+async function ppModalEnviar(c) {
+  const { data: lib, error: eLib } = await sb.from("pipe_liberados").select("vendedor").order("vendedor");
+  if (eLib) { showToast("Não foi possível carregar os vendedores: " + eLib.message); return; }
+  const colegas = lib.map((x) => x.vendedor).filter((n) => n !== c.vendedor);
+  let escolhido = null;
+  const grade = el("div", { class: "dc-escolha" });
+  const ok = el("button", { type: "button", class: "btn btn-primary btn-block", disabled: "" }, "🔁 Enviar lead");
+  const pintar = () => {
+    grade.innerHTML = "";
+    colegas.forEach((n) => grade.appendChild(el("button", { type: "button", class: "dc-escolha-item" + (escolhido === n ? " sel" : ""), "aria-pressed": String(escolhido === n),
+      onclick: () => { escolhido = n; ok.disabled = false; ok.textContent = `🔁 Enviar para ${dcPrimeiro(n)}`; pintar(); } },
+      [avatarPerfil(n, pp.fotos.get(n), "dc-escolha-foto"), el("span", {}, dcPrimeiro(n))])));
+  };
+  pintar();
+  const recado = el("textarea", { class: "ap-input", rows: "2", maxlength: "500", placeholder: "Ex.: cliente é de Fortaleza, prefere atendimento presencial…" });
+  const erro = el("div", { class: "auth-error hidden" });
+  const fechar = dcModal(`Enviar ${c.nome} para outro vendedor`, "O lead sai do seu Pipeline e vai para o colega na mesma etapa, com os comentários e o histórico.", [
+    el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Para quem"), colegas.length ? grade : el("small", { class: "pv-muted" }, "Nenhum outro vendedor com acesso ao Pipeline.")]),
+    el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Recado (opcional)"), recado]),
+    erro, ok]);
+  ok.addEventListener("click", async () => {
+    if (!escolhido) return;
+    ok.disabled = true;
+    const { error } = await sb.rpc("pipe_transferir", { p_card: c.id, p_vendedor: escolhido, p_recado: recado.value.trim() || null });
+    if (error) { ok.disabled = false; erro.textContent = "Não foi possível enviar: " + error.message; erro.classList.remove("hidden"); return; }
+    fechar();
+    showToast(`Lead ${c.nome} enviado para ${dcPrimeiro(escolhido)}.`);
     carregarPipeline();
   });
 }
@@ -1088,6 +1124,7 @@ function ppMostrarAvisoComentario(a, total) {
 // ---------- aviso de lead novo (canto de cima, some em 5 s, com som) ----------
 // vendedor: só os leads que caíram pra ele; dono: todos. Card criado à mão no Sistema (criado_por = e-mail) não avisa,
 // nem importação em massa. O RLS do Realtime já limita o vendedor aos próprios cards.
+const ppRecebidos = new Set();
 let ppCanalLeads = null, ppCanalLeadsEmail = null, ppAudio = null, ppSomEm = 0;
 const ppLeadAutomatico = (c) => { const p = String(c.criado_por || ""); return !p.includes("@") && !/importa/i.test(p); };
 function ppAvisoLeads() {
@@ -1101,6 +1138,14 @@ function ppAvisoLeads() {
       if (!ppAcesso.dono && c.vendedor !== ppAcesso.vendedor) return;
       ppMostrarLeadNovo(c);
     })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "pipe_cards" }, ({ new: c }) => {
+      // lead enviado por um colega ou redistribuído (sql/074, sql/056): avisa só o vendedor que recebeu, uma vez
+      if (!c || !ppAcesso || ppAcesso.dono || ppAcesso.email !== perms.email || c.vendedor !== ppAcesso.vendedor || !c.distribuido_em) return;
+      const chave = c.id + "|" + c.distribuido_em;
+      if (ppRecebidos.has(chave) || Date.now() - Date.parse(c.distribuido_em) > 60000) return;
+      ppRecebidos.add(chave);
+      ppMostrarLeadNovo(c, "Lead recebido");
+    })
     .subscribe();
 }
 function ppPilhaAvisos() {
@@ -1108,13 +1153,13 @@ function ppPilhaAvisos() {
   if (!p) { p = el("div", { id: "pp-avisos", class: "pp-avisos", role: "status", "aria-live": "polite" }); document.body.appendChild(p); }
   return p;
 }
-function ppMostrarLeadNovo(c) {
+function ppMostrarLeadNovo(c, titulo) {
   const pilha = ppPilhaAvisos();
   while (pilha.childElementCount >= 4) pilha.firstElementChild.remove(); // lote grande: mostra os 4 mais recentes
   const linha2 = [c.tipo_bem ? `${ppEmojiBem(c.tipo_bem)} ${c.tipo_bem}` : null, c.origem, ppAcesso.dono && c.vendedor ? "→ " + dcPrimeiro(c.vendedor) : null].filter(Boolean).join(" · ");
   const aviso = el("button", { type: "button", class: "pp-aviso", onclick: () => { aviso.remove(); abrir("negocios", "pipeline"); } }, [
     el("span", { class: "pp-aviso-ico", "aria-hidden": "true" }, "🔔"),
-    el("span", { class: "pp-aviso-txt" }, [el("strong", {}, `Lead novo: ${c.nome || "sem nome"}`), linha2 ? el("small", {}, linha2) : null]),
+    el("span", { class: "pp-aviso-txt" }, [el("strong", {}, `${titulo || "Lead novo"}: ${c.nome || "sem nome"}`), linha2 ? el("small", {}, linha2) : null]),
   ]);
   pilha.appendChild(aviso);
   setTimeout(() => { aviso.classList.add("saindo"); setTimeout(() => aviso.remove(), 300); }, 5000);
