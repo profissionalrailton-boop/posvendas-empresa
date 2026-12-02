@@ -67,6 +67,24 @@ function ddMarcarEntradas(lista, linhas) {
   lista.forEach((x) => { const l = por.get(x.id); x.entrada = !!(l && l.levantando_entrada); x.aprovado_em = (l && l.aprovado_em) || null; });
   return lista;
 }
+// nome do cliente abre o card dele no Pipeline (sql/073: card ligado à documentação ou do mesmo celular)
+const ddNomeCliente = (x) => el("button", { type: "button", class: "dd-nome-cliente", title: "Abrir o card no Pipeline",
+  onclick: (e) => ddAbrirCard(x, e.currentTarget) }, x.cliente || "Cliente sem nome");
+async function ddAbrirCard(x, botao) {
+  if (botao) botao.disabled = true;
+  try {
+    const { data: id, error } = await sb.rpc("doc_card", { p_id: x.id });
+    if (error) throw error;
+    if (!id) { showToast(`${x.cliente || "Este cliente"} não tem card no Pipeline.`); return; }
+    if (!pp || !pp.cards.some((c) => c.id === id)) await carregarPipeline(); // monta o Pipeline por trás, sem sair desta aba
+    const card = pp && pp.cards.find((c) => c.id === id);
+    if (card) ppModalCard(card); else showToast("Você não tem acesso a esse card no Pipeline.");
+  } catch (err) {
+    showToast("Não foi possível abrir o card: " + (err.message || err));
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+}
 const ddSeloAprovado = (x) => x.aprovado_em ? el("span", { class: "dd-chip aprovado", title: "Aprovado no Pipeline em " + dcDataHora(x.aprovado_em) }, "✅ Aprovado") : null;
 const ddDiaAprovado = (iso) => ddDiaMes(new Date(new Date(iso).getTime() - DC_OFFSET).toISOString());
 
@@ -162,7 +180,7 @@ function desenharDocumentacoes(raiz) {
       ]),
       aberto ? el("ul", { class: "dd-docs" }, lista.slice().sort((a, b) => new Date(b.em) - new Date(a.em)).map((x) => el("li", {}, [
         el("div", { class: "dd-doc-info" }, [
-          el("strong", {}, [x.cliente || "Cliente sem nome", ddSeloAprovado(x)]),
+          el("strong", {}, [ddNomeCliente(x), ddSeloAprovado(x)]),
           el("small", {}, [dcDataHora(x.em), x.telefone ? ddTel(x.telefone) : null, x.valor ? ddMoeda.format(x.valor) : null, x.origem === "crm" ? "CRM" : "manual"].filter(Boolean).join(" · ")),
         ]),
         x.venda_id
@@ -222,7 +240,7 @@ function ddBlocoPrevisao(docs, raiz) {
 
   const itemPrev = (x, extra) => el("li", {}, [
     avatarPerfil(x.vendedor, ddDados.fotos.get(x.vendedor), "dd-prev-foto"),
-    el("div", {}, [el("strong", {}, x.cliente || "Cliente sem nome"), el("small", {}, [dcPrimeiro(x.vendedor), x.valor ? ddMoeda.format(x.valor) : null, extra].filter(Boolean).join(" · "))]),
+    el("div", {}, [el("strong", {}, ddNomeCliente(x)), el("small", {}, [dcPrimeiro(x.vendedor), x.valor ? ddMoeda.format(x.valor) : null, extra].filter(Boolean).join(" · "))]),
   ]);
   const colEntrada = el("div", { class: "dd-prev-dia dd-prev-entrada-col" + (entrada.length ? "" : " vazio") }, [
     el("div", { class: "dd-prev-dia-cab" }, [
@@ -492,7 +510,7 @@ function desenharMinhasDocs(raiz) {
     el("div", { class: "dd-bloco-cab" }, [el("h2", { class: "dd-h2" }, "Documentações do período"), el("small", {}, `${lista.length}`)]),
     lista.length ? el("ul", { class: "dd-docs md-docs" }, lista.map((x) => el("li", {}, [
       el("div", { class: "dd-doc-info" }, [
-        el("strong", {}, [x.cliente || "Cliente sem nome", ddSeloAprovado(x)]),
+        el("strong", {}, [ddNomeCliente(x), ddSeloAprovado(x)]),
         el("small", {}, [dcDataHora(x.em), x.telefone ? ddTel(x.telefone) : null, x.valor ? ddMoeda.format(x.valor) : null].filter(Boolean).join(" · ")),
       ]),
       x.venda_id

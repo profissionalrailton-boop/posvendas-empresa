@@ -1796,3 +1796,9 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .pf-ajuste-linha { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 300px; font-size: 12px; }
 .pf-ajuste-zoom { flex: 1; accent-color: var(--primary); }
 .pf-ajuste-acoes { display: flex; gap: 10px; justify-content: flex-end; width: 100%; }
+
+/* Documentações: nome do cliente abre o card no Pipeline (sql/073) */
+.dd-nome-cliente { all: unset; cursor: pointer; font: inherit; font-weight: inherit; color: inherit; border-radius: 4px; }
+.dd-nome-cliente:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.dd-nome-cliente:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.dd-nome-cliente:disabled { opacity: 0.6; cursor: progress; }
