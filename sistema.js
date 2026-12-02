@@ -238,6 +238,16 @@ authForm.addEventListener("submit", async (e) => {
 });
 document.getElementById("logout-btn").addEventListener("click", () => sb.auth.signOut());
 
+// ---------- minha foto (sql/072): qualquer pessoa troca a própria foto de perfil pelo menu ----------
+document.getElementById("minha-foto-btn").addEventListener("click", async () => {
+  const { data: nome, error } = await sb.rpc("meu_nome_perfil");
+  if (error || !nome) { showToast("Não foi possível identificar seu nome: " + (error ? error.message : "sem cadastro")); return; }
+  trocarFotoPerfil(nome, (url) => {
+    if (typeof pp !== "undefined" && pp && pp.fotos) pp.fotos.set(nome, url);   // Pipeline aberto já mostra a nova
+    if (typeof ddDados !== "undefined" && ddDados && ddDados.fotos) ddDados.fotos.set(nome, url);
+  });
+});
+
 // ---------- trocar senha ----------
 const cpOverlay = document.getElementById("change-password-overlay");
 const cpForm = document.getElementById("change-password-form");
