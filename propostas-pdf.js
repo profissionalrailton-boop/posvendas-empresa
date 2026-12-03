@@ -43,9 +43,9 @@ function pdfCarregarJsPDF() {
 }
 
 const pdfMoeda = (v) => (typeof v === "number" && Number.isFinite(v) ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—");
-// parcela reduzida (passível de aprovação): só consórcio Embracon, 50% da parcela cheia
-const PDF_PCT_REDUZIDA = 0.5;
-const pdfTemReduzida = (p) => /^embracon/i.test(String(p.administradora || "").trim()) && (!p.tipo || p.tipo === "consorcio");
+// planos Embracon "Mais por Menos 25%/50%": a parcela do PDF é a pós-contemplação; as demais parcelas (até a
+// contemplação, reduzidas) vêm do Radar em demaisParcelas e saem com "passível de aprovação"
+const pdfMaisPorMenos = (p) => /mais\s*por\s*menos\s*(25|50)\s*%?/i.test(String(p.plano || ""));
 const pdfNum = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 
 // normaliza o que vem do Radar e calcula o que faltar (valor final = entrada + parcelas; taxas = valor final − crédito)
@@ -68,7 +68,7 @@ function pdfNormalizarProposta(p) {
     entradaRotulo: p1 ? `1ª a ${n1}ª parcela` : null,
     parcelaTxt: parcela !== null ? pdfMoeda(parcela) : "—",
     prazoTxt: prazo !== null ? `${prazo} ${prazo === 1 ? "mês" : "meses"}` : "—",
-    reduzida: parcela !== null && pdfTemReduzida(p) ? Math.round(parcela * PDF_PCT_REDUZIDA * 100) / 100 : null,
+    demais: pdfMaisPorMenos(p) && pdfNum(p.demaisParcelas) > 0 ? pdfNum(p.demaisParcelas) : null,
   };
 }
 
@@ -149,9 +149,9 @@ async function pdfMontarCanvas(dados) {
     amostra(784, t + 164, 244, 44, 10);
     pdfTexto(g, "VALOR FINAL DO BEM", 906, t + 174, { tam: 11, peso: 800, cor: "#3a2a07", alinhar: "center" });
     pdfTexto(g, pdfMoeda(p.valorFinal), 906, t + 195, { tam: 21, peso: 800, cor: "#1b1405", alinhar: "center", larguraMax: 230 });
-    // parcela reduzida (Embracon), no espaço livre abaixo da pílula do valor final
-    if (p.reduzida !== null) {
-      pdfTexto(g, `Parcela reduzida (${Math.round(PDF_PCT_REDUZIDA * 100)}%): ${pdfMoeda(p.reduzida)}`, 718, t + 228, { tam: 16, peso: 800, cor: "#0f1b33", larguraMax: 315 });
+    // Mais por Menos: demais parcelas no espaço livre abaixo da pílula do valor final
+    if (p.demais !== null) {
+      pdfTexto(g, `Demais parcelas: ${pdfMoeda(p.demais)}`, 718, t + 228, { tam: 16, peso: 800, cor: "#0f1b33", larguraMax: 315 });
       pdfTexto(g, "* Passível de aprovação", 718, t + 248, { tam: 13, peso: 600, cor: "#6b5420", larguraMax: 315 });
     }
   });
@@ -169,7 +169,7 @@ async function pdfGerarProposta(dados) {
 
 // ---------- Radar → Sistema: "Gerar PDF" das propostas selecionadas ----------
 // dados = { propostas: [{ administradora, tipo, credito, entrada, parcela, prazo, primeirasParcelas?, qtdPrimeirasParcelas?,
-//           totalTaxas?, valorFinal?, tipoBem? }], tipoBem? }
+//           totalTaxas?, valorFinal?, tipoBem?, plano?, demaisParcelas? }], tipoBem? }
 const PDF_TIPOS_BEM = ["Imóvel", "Automóvel", "Moto", "Pesados", "Outro"];
 const pdfProtocolo = () => {
   const d = new Date(Date.now() - DC_OFFSET).toISOString().slice(0, 10).replace(/-/g, "");
@@ -231,7 +231,7 @@ async function receberPropostaPdf(dados) {
 
   const resumo = propostas.map((p, i) => el("li", {}, [
     el("strong", {}, `Proposta ${i + 1} · ${p.administradora || "—"}`),
-    el("span", {}, `${pdfMoeda(pdfNum(p.credito))} · parcela ${pdfMoeda(pdfNum(p.parcela))}${p.prazo ? ` · ${p.prazo} meses` : ""}${pdfTemReduzida(p) && pdfNum(p.parcela) !== null ? ` · reduzida ${pdfMoeda(Math.round(pdfNum(p.parcela) * PDF_PCT_REDUZIDA * 100) / 100)} (passível de aprovação)` : ""}`),
+    el("span", {}, `${pdfMoeda(pdfNum(p.credito))} · parcela ${pdfMoeda(pdfNum(p.parcela))}${p.prazo ? ` · ${p.prazo} meses` : ""}${pdfMaisPorMenos(p) && pdfNum(p.demaisParcelas) > 0 ? ` · demais parcelas ${pdfMoeda(pdfNum(p.demaisParcelas))} (passível de aprovação)` : ""}`),
   ]));
 
   const fechar = dcModal("Proposta comercial em PDF", `${propostas.length} proposta(s) selecionada(s) no Radar`, [
