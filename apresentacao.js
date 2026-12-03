@@ -273,7 +273,7 @@ function telaInvestimento() {
     entrada ? { r: "Para começar", v: apBrl.format(entrada), s: apN(d.meses_carencia) ? `entrada com ${d.meses_carencia} meses de carência` : "1ª parcela" } : null,
     apN(d.demais_parcelas) ? { r: "Demais parcelas", v: apBrl.format(apN(d.demais_parcelas)), s: d.com_seguro ? "com seguro de vida" : "por mês" } : null,
     apN(d.prazo) ? { r: "Prazo", v: `${apNum.format(apN(d.prazo))} meses`, s: "para quitar" } : null,
-    apN(pos.parcela) ? { r: "Depois de contemplado", v: apBrl.format(apN(pos.parcela)), s: apN(pos.prazo) ? `por ${apNum.format(apN(pos.prazo))} meses` : "parcela" } : null,
+    // a parcela depois de contemplado não aparece mais nesta tela (pedido de 03/12/2026)
   ].filter(Boolean);
   return el("div", { class: "ap-tela ap-invest" }, [
     el("h2", { class: "ap-titulo-l" }, "Quanto você investe"),
@@ -533,12 +533,13 @@ const AP_TELAS = [
   { id: "abertura", passos: 1, montar: telaAbertura },
   { id: "administradora", passos: 2, montar: telaAdministradora },
   { id: "como", passos: 2, montar: telaComoFunciona },
-  { id: "grupo", passos: 3, montar: telaGrupo },
+  // ordem pedida em 03/12/2026: os antigos 4, 5, 6 e 9 viraram 5, 6, 9 e 4 (o grupo foi para a 9ª tela)
   { id: "formas", passos: 3, montar: telaContemplacao },
   { id: "estrategia", passos: 2, montar: telaEstrategia },
-  { id: "investimento", passos: 4, montar: telaInvestimento },
-  { id: "tempo", passos: 4, montar: telaLinhaTempo },
   { id: "passos", passos: 4, montar: telaPassos },
+  { id: "investimento", passos: 3, montar: telaInvestimento },
+  { id: "tempo", passos: 4, montar: telaLinhaTempo },
+  { id: "grupo", passos: 3, montar: telaGrupo },
   { id: "resumo", passos: 1, montar: telaResumo },
 ];
 // telas da apresentação conforme o modo (normal ou investimento)
