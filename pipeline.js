@@ -839,7 +839,7 @@ async function ppModalEnviar(c) {
   pintar();
   const recado = el("textarea", { class: "ap-input", rows: "2", maxlength: "500", placeholder: "Ex.: cliente é de Fortaleza, prefere atendimento presencial…" });
   const erro = el("div", { class: "auth-error hidden" });
-  const fechar = dcModal(`Enviar ${c.nome} para outro vendedor`, "O lead sai do seu Pipeline e vai para o colega na mesma etapa, com os comentários e o histórico.", [
+  const fechar = dcModal(`Enviar ${c.nome} para outro vendedor`, c.etapa === "perdido" ? "O lead sai do seu Pipeline e volta a ficar ativo (Oportunidade) com o colega, com os comentários e o histórico." : "O lead sai do seu Pipeline e vai para o colega na mesma etapa, com os comentários e o histórico.", [
     el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Para quem"), colegas.length ? grade : el("small", { class: "pv-muted" }, "Nenhum outro vendedor com acesso ao Pipeline.")]),
     el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Recado (opcional)"), recado]),
     erro, ok]);
