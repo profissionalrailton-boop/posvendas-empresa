@@ -115,13 +115,13 @@ const ppOpcoesEtapa = (atual) => [
 const PP_SO_GESTAO_REC = "A Reciclagem é preenchida pela gestão. Se o lead foi perdido, use “Perdeu” no card.";
 
 function ppFiltrosVazios() {
-  return { vendedor: "", etiqueta: "", busca: "", criadoDe: "", criadoAte: "", paradoMin: "", status: "perdidos", etapas: new Set(), motivos: new Set() };
+  return { vendedor: "", etiqueta: "", busca: "", criadoDe: "", criadoAte: "", paradoMin: "", status: "perdidos", etapas: new Set(), motivos: new Set(), bens: new Set() };
 }
 // quantos filtros estão ligados (para o número no botão Filtros)
 function ppQtdFiltros() {
   const f = ppFiltro;
   let n = [f.etiqueta, f.criadoDe, f.criadoAte, f.paradoMin].filter(Boolean).length;
-  if (ppVista === "reciclagem") n += (f.status !== "perdidos" ? 1 : 0) + (f.etapas.size ? 1 : 0) + (f.motivos.size ? 1 : 0);
+  if (ppVista === "reciclagem") n += (f.status !== "perdidos" ? 1 : 0) + (f.etapas.size ? 1 : 0) + (f.motivos.size ? 1 : 0) + (f.bens.size ? 1 : 0);
   return n;
 }
 
@@ -162,6 +162,9 @@ function ppPainelFiltros(raiz) {
 
   const rec = ppVista === "reciclagem";
   const motivosExistentes = [...new Set(pp.cards.filter(ppComMotivo).map((x) => x.perdido_motivo || "Sem motivo"))];
+  const ordemBem = ["Imóvel", "Automóvel", "Moto", "Pesados", "Outro", "Sem tipo"];
+  const bensExistentes = [...new Set(pp.cards.filter((x) => x.etapa !== "fechado").map(ppBemDe))]
+    .sort((a, b) => (ordemBem.indexOf(a) + 1 || 99) - (ordemBem.indexOf(b) + 1 || 99));
   return el("div", { class: "pp-filtros-painel" }, [
     el("div", { class: "pp-filtros-grade" }, [
       campo("Etiqueta", sel(f.etiqueta, [["", "Todas"], ...pp.etiquetas.map((e) => [String(e.id), e.nome])], (v) => (f.etiqueta = v), "Etiqueta")),
@@ -172,6 +175,7 @@ function ppPainelFiltros(raiz) {
     rec ? campo("Situação", el("div", { class: "pp-motivos" }, [["perdidos", "✕ Perdidos"], ["reciclagem", "♻ Reciclagem"], ["ativos", "Outras etapas"], ["todos", "Todas as etapas"]].map(([v, txt]) =>
       el("button", { type: "button", class: "pp-motivo" + (f.status === v ? " sel" : ""), "aria-pressed": String(f.status === v), onclick: () => { f.status = v; redesenhar(); } }, txt)))) : null,
     rec && (f.status === "ativos" || f.status === "todos") ? campo("Etapa no funil", chips(PIPE_ETAPAS.filter((e) => e.id !== "fechado" && e.id !== "reciclagem").map((e) => [e.id, e.nome]), f.etapas)) : null,
+    rec && bensExistentes.length ? campo("Tipo do bem", chips(bensExistentes.map((b) => [b, b === "Sem tipo" ? b : `${ppEmojiBem(b)} ${b}`]), f.bens)) : null,
     rec && f.status !== "ativos" && motivosExistentes.length ? campo("Motivo da perda", chips(motivosExistentes.map((m) => [m, m]), f.motivos)) : null,
     el("div", { class: "pp-filtros-pe" }, [
       el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { ppFiltro = ppFiltrosVazios(); redesenhar(); } }, "Limpar filtros"),
@@ -738,12 +742,14 @@ function ppModalPerdeu(c, editar = false) {
 
 // ---------- distribuir (dono): perdidos, reciclagem ou ativos → marcar vários e mandar para vendedores ----------
 const ppComMotivo = (x) => x.etapa === "perdido" || x.etapa === "reciclagem";
+const ppBemDe = (x) => x.tipo_bem || "Sem tipo";
 function ppReciclagem(raiz) {
   const f = ppFiltro;
   const base = pp.cards.filter((x) => x.etapa !== "fechado" && (
     f.status === "todos" ? true : f.status === "ativos" ? !ppComMotivo(x) : f.status === "reciclagem" ? x.etapa === "reciclagem" : x.etapa === "perdido"));
   const lista = ppVisiveis(base)
     .filter((x) => ppComMotivo(x) ? (!f.motivos.size || f.motivos.has(x.perdido_motivo || "Sem motivo")) : (!f.etapas.size || f.etapas.has(x.etapa)))
+    .filter((x) => !f.bens.size || f.bens.has(ppBemDe(x)))
     .sort((a, b) => ppParado(b) - ppParado(a));
   [...ppRecSel].forEach((id) => { if (!lista.some((x) => x.id === id)) ppRecSel.delete(id); });
   const wrap = el("section", { class: "dd-bloco pp-rec" });
