@@ -398,7 +398,7 @@ function ppCartao(x) {
     el("div", { class: "pp-card-rodape" }, [
       el("div", { class: "pp-card-acoes" }, [
         x.telefone ? el("a", { class: "pp-acao lig", href: `tel:${ppTelDigitos(x.telefone)}`, title: "Ligar", "aria-label": `Ligar para ${x.nome}`, onclick: parar }, "📞") : null,
-        zap ? el("a", { class: "pp-acao zap", href: zap, target: "_blank", rel: "noopener", title: "WhatsApp", "aria-label": `WhatsApp de ${x.nome}`, onclick: parar }, "💬") : null,
+        zap ? el("a", { class: "pp-acao zap", href: zap, target: "_blank", rel: "noopener", title: "WhatsApp", "aria-label": `WhatsApp de ${x.nome}`, onclick: parar }, el("img", { class: "pp-zap-ic", src: "img/whatsapp.png", alt: "", "aria-hidden": "true" })) : null,
         el("span", { class: "pp-acao com", title: `${nCom} comentário(s)` }, ["🗨", nCom ? el("b", {}, String(nCom)) : null]),
       ]),
       x.vendedor ? el("span", { class: "pp-card-vend" }, [avatarPerfil(x.vendedor, pp.fotos.get(x.vendedor), "pp-foto"), dcPrimeiro(x.vendedor)]) : el("span", { class: "pp-card-vend sem" }, "Sem vendedor"),
@@ -560,7 +560,7 @@ function ppAbrirCard(c) {
     acao("coment", "💬", `Comentários${pp.comentarios.get(c.id) ? ` (${pp.comentarios.get(c.id)})` : ""}`, () => mostrar("coment")),
     acao("editar", "✏️", "Editar", () => mostrar("editar")),
     c.telefone ? el("a", { class: "pp-cm-acao lig", href: `tel:${ppTelDigitos(c.telefone)}` }, [el("span", { "aria-hidden": "true" }, "📞"), "Ligar"]) : null,
-    c.telefone ? el("a", { class: "pp-cm-acao zap", href: ppWhats(c.telefone), target: "_blank", rel: "noopener" }, [el("span", { "aria-hidden": "true" }, "🟢"), "WhatsApp"]) : null,
+    c.telefone ? el("a", { class: "pp-cm-acao zap", href: ppWhats(c.telefone), target: "_blank", rel: "noopener" }, [el("img", { class: "pp-zap-ic", src: "img/whatsapp.png", alt: "", "aria-hidden": "true" }), "WhatsApp"]) : null,
     acao("hist", "🕘", "Histórico", () => mostrar("hist")),
     el("div", { class: "pp-cm-caixa" }, [el("label", { class: "atd-rot" }, "Etapa"), etapa]),
     el("div", { class: "pp-cm-caixa" }, [
