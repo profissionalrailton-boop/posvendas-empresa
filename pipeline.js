@@ -121,7 +121,7 @@ function ppFiltrosVazios() {
 function ppQtdFiltros() {
   const f = ppFiltro;
   let n = [f.etiqueta, f.criadoDe, f.criadoAte, f.paradoMin].filter(Boolean).length;
-  if (ppVista === "reciclagem") n += (f.status !== "perdidos" ? 1 : 0) + (f.etapas.size ? 1 : 0) + (f.motivos.size ? 1 : 0) + (f.bens.size ? 1 : 0);
+  if (ppVista === "reciclagem") n += (f.motivos.size ? 1 : 0) + (f.bens.size ? 1 : 0);
   return n;
 }
 
@@ -172,9 +172,6 @@ function ppPainelFiltros(raiz) {
       campo("Criado de", data(f.criadoDe, (v) => (f.criadoDe = v), "Criado a partir de")),
       campo("Criado até", data(f.criadoAte, (v) => (f.criadoAte = v), "Criado até")),
     ]),
-    rec ? campo("Situação", el("div", { class: "pp-motivos" }, [["perdidos", "✕ Perdidos"], ["reciclagem", "♻ Reciclagem"], ["ativos", "Outras etapas"], ["todos", "Todas as etapas"]].map(([v, txt]) =>
-      el("button", { type: "button", class: "pp-motivo" + (f.status === v ? " sel" : ""), "aria-pressed": String(f.status === v), onclick: () => { f.status = v; redesenhar(); } }, txt)))) : null,
-    rec && (f.status === "ativos" || f.status === "todos") ? campo("Etapa no funil", chips(PIPE_ETAPAS.filter((e) => e.id !== "fechado" && e.id !== "reciclagem").map((e) => [e.id, e.nome]), f.etapas)) : null,
     rec && bensExistentes.length ? campo("Tipo do bem", chips(bensExistentes.map((b) => [b, b === "Sem tipo" ? b : `${ppEmojiBem(b)} ${b}`]), f.bens)) : null,
     rec && f.status !== "ativos" && motivosExistentes.length ? campo("Motivo da perda", chips(motivosExistentes.map((m) => [m, m]), f.motivos)) : null,
     el("div", { class: "pp-filtros-pe" }, [
@@ -578,6 +575,7 @@ function ppAbrirCard(c) {
       el("div", { class: "pp-cm-caixa-cab" }, [el("label", { class: "atd-rot" }, "Motivo da perda"),
         el("button", { type: "button", class: "pp-coment-editar", title: "Editar motivo", "aria-label": "Editar motivo da perda", onclick: () => { fechar(); ppModalPerdeu(c, true); } }, "✏️")]),
       c.perdido_motivo ? el("span", { class: "dd-chip pp-rec-motivo" }, c.perdido_motivo) : el("small", { class: "pv-muted" }, "Sem motivo"),
+      c.perdido_etapa ? el("small", {}, `Perdido na etapa: ${ppNomeEtapaRef(c.perdido_etapa)}`) : null,
       c.perdido_obs ? el("small", { class: "pv-muted" }, c.perdido_obs) : null]) : null,
   ]);
 
@@ -602,6 +600,7 @@ function ppAbrirCard(c) {
 
   const rodape = el("footer", { class: "pp-cm-rodape" }, [
     c.etapa !== "perdido" && c.etapa !== "fechado" ? el("button", { type: "button", class: "btn pp-perdeu", onclick: () => { fechar(); ppModalPerdeu(c); } }, "✕ Perdeu") : null,
+    c.etapa === "perdido" && ppDono() ? el("button", { type: "button", class: "btn btn-secondary", title: "Volta para o mesmo vendedor, na etapa em que foi perdido", onclick: () => { fechar(); ppModalReativar([c.id]); } }, "♻ Reativar") : null,
     c.doc_id && PP_ETAPAS_APROVAR.includes(c.etapa)
       ? el("button", { type: "button", class: "btn pp-aprovar" + (ppAprovadoEm(c) ? " ligado" : ""), "aria-pressed": String(!!ppAprovadoEm(c)),
           title: ppAprovadoEm(c) ? "Aprovado em " + dcDataHora(ppAprovadoEm(c)) + " — clique para desfazer" : "Marcar o cliente como aprovado",
@@ -706,7 +705,7 @@ async function ppCarregarConversa(c, coment, hist) {
   hist.innerHTML = "";
   hist.append(el("summary", {}, `Histórico (${(h.data || []).length})`), el("ul", { class: "pp-hist-lista" }, (h.data || []).map((x) => el("li", {}, [
     el("small", {}, dcDataHora(x.em)),
-    el("span", {}, x.detalhe && !x.detalhe.startsWith("Perdido") ? x.detalhe : `${x.de ? PIPE_NOME_ETAPA[x.de] + " → " : ""}${PIPE_NOME_ETAPA[x.para] || x.para}${x.detalhe ? " · " + x.detalhe : ""}`),
+    el("span", {}, x.detalhe && !x.detalhe.startsWith("Perdido") && !x.detalhe.startsWith("Reativado") ? x.detalhe : `${x.de ? PIPE_NOME_ETAPA[x.de] + " → " : ""}${PIPE_NOME_ETAPA[x.para] || x.para}${x.detalhe ? " · " + x.detalhe : ""}`),
   ]))));
 }
 
@@ -743,30 +742,56 @@ function ppModalPerdeu(c, editar = false) {
 // ---------- distribuir (dono): perdidos, reciclagem ou ativos → marcar vários e mandar para vendedores ----------
 const ppComMotivo = (x) => x.etapa === "perdido" || x.etapa === "reciclagem";
 const ppBemDe = (x) => x.tipo_bem || "Sem tipo";
+// etapa usada no filtro: perdido → etapa em que foi perdido (sql/076); ativo → etapa atual
+const ppEtapaRef = (x) => x.etapa === "perdido" ? x.perdido_etapa || "—" : x.etapa;
+const ppNomeEtapaRef = (id) => id === "—" ? "Sem registro" : PIPE_NOME_ETAPA[id] || id;
+const PP_ORDEM_ETAPA = [...PIPE_ETAPAS.map((e) => e.id), "—"];
 function ppReciclagem(raiz) {
   const f = ppFiltro;
-  const base = pp.cards.filter((x) => x.etapa !== "fechado" && (
-    f.status === "todos" ? true : f.status === "ativos" ? !ppComMotivo(x) : f.status === "reciclagem" ? x.etapa === "reciclagem" : x.etapa === "perdido"));
-  const lista = ppVisiveis(base)
-    .filter((x) => ppComMotivo(x) ? (!f.motivos.size || f.motivos.has(x.perdido_motivo || "Sem motivo")) : (!f.etapas.size || f.etapas.has(x.etapa)))
-    .filter((x) => !f.bens.size || f.bens.has(ppBemDe(x)))
+  const vivos = pp.cards.filter((x) => x.etapa !== "fechado");
+  const daSituacao = (st) => vivos.filter((x) => st === "todos" ? true : st === "ativos" ? x.etapa !== "perdido" : x.etapa === "perdido");
+  const base = daSituacao(f.status);
+  // filtros comuns + bem + motivo (antes da etapa, para os números dos chips de etapa)
+  const semEtapa = ppVisiveis(base)
+    .filter((x) => !ppComMotivo(x) || !f.motivos.size || f.motivos.has(x.perdido_motivo || "Sem motivo"))
+    .filter((x) => !f.bens.size || f.bens.has(ppBemDe(x)));
+  const lista = semEtapa.filter((x) => !f.etapas.size || f.etapas.has(ppEtapaRef(x)))
     .sort((a, b) => ppParado(b) - ppParado(a));
   [...ppRecSel].forEach((id) => { if (!lista.some((x) => x.id === id)) ppRecSel.delete(id); });
   const wrap = el("section", { class: "dd-bloco pp-rec" });
 
-  const rotulo = f.status === "ativos" ? "leads de outras etapas" : f.status === "todos" ? "leads" : f.status === "reciclagem" ? "leads na reciclagem" : "leads perdidos";
+  // situação: perdidos x ativos (ativos = tudo que não está perdido, inclusive Reciclagem)
+  wrap.appendChild(el("div", { class: "dd-periodo pp-rec-sit", role: "tablist", "aria-label": "Situação dos leads" },
+    [["perdidos", "✕ Perdidos"], ["ativos", "✓ Ativos"], ["todos", "Todos"]].map(([v, t]) => el("button", { type: "button", role: "tab", "aria-selected": String(f.status === v), class: "dd-periodo-bt" + (f.status === v ? " sel" : ""),
+      onclick: () => { if (f.status === v) return; f.status = v; f.etapas.clear(); f.motivos.clear(); ppRecSel.clear(); desenharPipeline(raiz); } }, `${t} (${daSituacao(v).length})`))));
+  // etapa: nos perdidos, em qual etapa o lead foi perdido; nos ativos, a etapa atual
+  const contagem = new Map();
+  semEtapa.forEach((x) => { const k = ppEtapaRef(x); contagem.set(k, (contagem.get(k) || 0) + 1); });
+  const etapasChips = [...new Set([...contagem.keys(), ...f.etapas])].sort((a, b) => PP_ORDEM_ETAPA.indexOf(a) - PP_ORDEM_ETAPA.indexOf(b));
+  if (etapasChips.length) wrap.appendChild(el("div", { class: "pp-rec-etapas" }, [
+    el("small", { class: "atd-rot" }, f.status === "perdidos" ? "Perdido na etapa:" : f.status === "ativos" ? "Etapa atual:" : "Etapa (perdidos: onde foram perdidos):"),
+    el("div", { class: "pp-motivos" }, etapasChips.map((k) => el("button", { type: "button", class: "pp-motivo" + (f.etapas.has(k) ? " sel" : ""), "aria-pressed": String(f.etapas.has(k)),
+      onclick: () => { f.etapas.has(k) ? f.etapas.delete(k) : f.etapas.add(k); desenharPipeline(raiz); } }, `${ppNomeEtapaRef(k)} (${contagem.get(k) || 0})`))),
+  ]));
+
+  const rotulo = f.status === "ativos" ? "leads ativos" : f.status === "todos" ? "leads" : "leads perdidos";
   const todos = lista.length && lista.every((x) => ppRecSel.has(x.id));
+  const nPerdSel = pp.cards.filter((x) => ppRecSel.has(x.id) && x.etapa === "perdido").length;
   wrap.appendChild(el("div", { class: "pp-rec-barra" }, [
     el("label", { class: "pp-check" }, [
       el("input", { type: "checkbox", checked: todos ? "" : null, disabled: lista.length ? null : "", onchange: (e) => { lista.forEach((x) => (e.target.checked ? ppRecSel.add(x.id) : ppRecSel.delete(x.id))); desenharPipeline(raiz); } }),
       `Selecionar todos · ${lista.length} ${rotulo}`,
     ]),
-    el("button", { type: "button", class: "btn btn-primary btn-sm", disabled: ppRecSel.size ? null : "", onclick: () => ppModalRedistribuir(raiz) }, `↪ Redistribuir ${ppRecSel.size || ""}`.trim()),
+    el("div", { class: "pp-rec-acoes" }, [
+      f.status !== "ativos" ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: nPerdSel ? null : "", title: "Volta para o mesmo vendedor, na etapa em que foi perdido",
+        onclick: () => ppModalReativar([...ppRecSel].filter((id) => (pp.cards.find((x) => x.id === id) || {}).etapa === "perdido")) }, `♻ Reativar ${nPerdSel || ""}`.trim()) : null,
+      el("button", { type: "button", class: "btn btn-primary btn-sm", disabled: ppRecSel.size ? null : "", onclick: () => ppModalRedistribuir(raiz) }, `↪ Redistribuir ${ppRecSel.size || ""}`.trim()),
+    ]),
   ]));
 
   if (!lista.length) {
     wrap.appendChild(el("p", { class: "px-vazio" }, f.status === "perdidos" && !base.length
-      ? "Nenhum lead perdido. Para ver a Reciclagem ou outras etapas, abra Filtros › Situação."
+      ? "Nenhum lead perdido. Para ver os leads ativos, toque em “✓ Ativos”."
       : "Nenhum lead com esses filtros."));
     return wrap;
   }
@@ -781,13 +806,46 @@ function ppReciclagem(raiz) {
         ppEtiquetasDoCard(x),
       ]),
       perdido
-        ? el("span", { class: "dd-chip pp-rec-motivo", title: x.perdido_obs || "" }, x.perdido_motivo || "Sem motivo")
+        ? el("span", { class: "pp-rec-perda" }, [
+            el("span", { class: "dd-chip pp-rec-motivo", title: x.perdido_obs || "" }, x.perdido_motivo || "Sem motivo"),
+            el("small", { class: "pv-muted", title: "Etapa em que o lead foi perdido" }, `perdido em ${ppNomeEtapaRef(ppEtapaRef(x))}`)])
         : el("span", { class: `dd-chip pp-rec-etapa pp-col-${x.etapa}` }, PIPE_NOME_ETAPA[x.etapa]),
       ppSeloParado(x),
       el("small", { class: "pp-rec-quem" }, x.vendedor ? dcPrimeiro(x.vendedor) : "Sem vendedor"),
     ]);
   })));
   return wrap;
+}
+
+// reativar perdidos (sql/076): cada lead volta para o MESMO vendedor, na etapa em que foi perdido
+async function ppModalReativar(ids) {
+  const sel = pp.cards.filter((x) => ids.includes(x.id) && x.etapa === "perdido");
+  if (!sel.length) return;
+  const { data: lib, error: eLib } = await sb.from("pipe_liberados").select("vendedor");
+  if (eLib) { showToast("Não foi possível carregar os vendedores: " + eLib.message); return; }
+  const ativosVend = new Set(lib.map((x) => x.vendedor));
+  const semVend = sel.filter((x) => !ativosVend.has(x.vendedor || x.perdido_por));
+  const porEtapa = new Map();
+  sel.filter((x) => !semVend.includes(x)).forEach((x) => { const e = PIPE_NOME_ETAPA[x.perdido_etapa] && x.perdido_etapa !== "fechado" ? x.perdido_etapa : "oportunidade"; porEtapa.set(e, (porEtapa.get(e) || 0) + 1); });
+  const resumo = el("ul", { class: "pp-reat-resumo" }, [...porEtapa].sort((a, b) => PP_ORDEM_ETAPA.indexOf(a[0]) - PP_ORDEM_ETAPA.indexOf(b[0]))
+    .map(([e, n]) => el("li", {}, `${n} → ${PIPE_NOME_ETAPA[e]}`)));
+  const aviso = semVend.length ? el("small", { class: "pv-muted" }, `${semVend.length} lead(s) são de vendedor que não está mais no Pipeline e vão continuar perdidos. Use “Redistribuir” para eles.`) : null;
+  const erro = el("div", { class: "auth-error hidden" });
+  const ok = el("button", { type: "button", class: "btn btn-primary btn-block", disabled: sel.length > semVend.length ? null : "" }, `♻ Reativar ${sel.length - semVend.length} lead(s)`);
+  const titulo = sel.length === 1 ? `Reativar ${sel[0].nome}` : `Reativar ${sel.length} leads perdidos`;
+  const sub = sel.length === 1 && !semVend.length
+    ? `Volta para ${dcPrimeiro(sel[0].vendedor || sel[0].perdido_por)}, na etapa ${PIPE_NOME_ETAPA[[...porEtapa.keys()][0]]}. O motivo da perda é apagado (fica no histórico).`
+    : "Cada lead volta para o mesmo vendedor, na etapa em que foi perdido. O motivo da perda é apagado (fica no histórico).";
+  const fechar = dcModal(titulo, sub, [sel.length > 1 ? el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Para onde vão"), resumo]) : null, aviso, erro, ok]);
+  ok.addEventListener("click", async () => {
+    ok.disabled = true;
+    const { data, error } = await sb.rpc("pipe_reativar", { p_cards: sel.map((x) => x.id) });
+    if (error) { ok.disabled = false; erro.textContent = "Não foi possível reativar: " + error.message; erro.classList.remove("hidden"); return; }
+    fechar();
+    sel.forEach((x) => ppRecSel.delete(x.id));
+    showToast(`${data} lead(s) reativado(s) com o mesmo vendedor.` + (sel.length - data > 0 ? ` ${sel.length - data} continua(m) perdido(s).` : ""));
+    carregarPipeline();
+  });
 }
 
 function ppModalRedistribuir(raiz) {
