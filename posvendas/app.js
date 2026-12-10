@@ -668,11 +668,29 @@ function renderHoje() {
     paraLance.push({ v, p });
   });
   paraLance.sort((a, b) => a.p.venc - b.p.venc || a.v.cliente.localeCompare(b.v.cliente));
-  document.getElementById("hoje-lances-total").textContent = paraLance.length
-    ? `${paraLance.length} cliente${paraLance.length === 1 ? "" : "s"} para ofertar` : "Tudo ofertado";
-  fillList("hoje-lances", paraLance, "Nenhum cliente aguardando oferta de lance neste mês.", ({ v, p }) =>
-    clienteRow(v, `Grupo ${v.grupo || "—"}/${v.cota || "—"} · ${p.numero}ª parcela paga${p.pagamento.pago_em ? " em " + formatDateBR(p.pagamento.pago_em) : ""}`,
-      [lanceCheck(v, p, renderHoje)]));
+  // Próximos (parcela antecipada): a parcela que vence no MÊS QUE VEM já está paga (antecipou na venda ou
+  // pagou adiantado) e o lance dela ainda não foi ofertado → já dá para preparar a oferta.
+  const proxMes = isoDate(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1)).slice(0, 7);
+  const jaNaLista = new Set(paraLance.map((x) => x.v.id));
+  const antecipados = [];
+  ativos.forEach((v) => {
+    const st = sit(v);
+    if (jaNaLista.has(v.id) || st.status !== "em_dia" || st.cota === "contemplada") return;
+    const doProx = st.parcelas.filter((p) => isoDate(p.venc).slice(0, 7) === proxMes);
+    if (!doProx.length || doProx.some((p) => !p.pagamento)) return;
+    const p = doProx[doProx.length - 1];
+    if (state.lances.get(v.id)?.has(p.numero)) return;
+    antecipados.push({ v, p, antecipada: true });
+  });
+  antecipados.sort((a, b) => a.p.venc - b.p.venc || a.v.cliente.localeCompare(b.v.cliente));
+  const nL = paraLance.length, nA = antecipados.length;
+  document.getElementById("hoje-lances-total").textContent = nL || nA
+    ? [nL ? `${nL} para ofertar` : null, nA ? `${nA} antecipado${nA === 1 ? "" : "s"} chegando` : null].filter(Boolean).join(" · ") : "Tudo ofertado";
+  fillList("hoje-lances", [...paraLance, ...antecipados], "Nenhum cliente aguardando oferta de lance neste mês.", ({ v, p, antecipada }) =>
+    clienteRow(v, antecipada
+      ? `Grupo ${v.grupo || "—"}/${v.cota || "—"} · ${p.numero}ª parcela já paga (antecipada) · vence ${formatDateBR(p.venc)}`
+      : `Grupo ${v.grupo || "—"}/${v.cota || "—"} · ${p.numero}ª parcela paga${p.pagamento.pago_em ? " em " + formatDateBR(p.pagamento.pago_em) : ""}`,
+      [antecipada ? el("span", { class: "pv-tag-antecipada", title: "Parcela do mês que vem já paga: lance próximo de ser ofertado" }, "⏩ Antecipada") : null, lanceCheck(v, p, renderHoje)].filter(Boolean)));
   fillList("hoje-lembretes", lembretesHoje, "Nenhum lembrete para hoje.", (l) => lembreteRow(l));
   fillList("hoje-contatos", state.contatosVendedores, "Nenhum contato registrado pelos vendedores nos últimos 7 dias.", (a) => {
     const v = vendaById(a.venda_id);
