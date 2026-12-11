@@ -675,7 +675,12 @@ function renderHoje() {
   ativos.forEach((v) => {
     const st = sit(v);
     if (jaNaLista.has(v.id) || st.status !== "em_dia" || st.cota === "contemplada") return;
-    const p = st.parcelas.find((x) => { const d = diffDays(x.venc, hoje); return d >= 0 && d <= DIAS_PROXIMOS && x.pagamento && !state.lances.get(v.id)?.has(x.numero); });
+    // quem antecipou tem a cobrança começando depois das parcelas antecipadas (ex.: 1ª acompanhada = 9ª): as
+    // anteriores (2ª até a anterior à 1ª acompanhada) já estão pagas e caem nas assembleias dos meses de antes
+    const pn = Number(st.cob.primeira_parcela_numero) || 2;
+    const cobertas = [];
+    for (let n = 2; n < pn; n++) cobertas.push({ numero: n, venc: vencimentoParcela(v, st.cob, n), pagamento: pagamentoDe(v, n) || { origem: "antecipada" } });
+    const p = [...cobertas, ...st.parcelas].find((x) => { const d = diffDays(x.venc, hoje); return d >= 0 && d <= DIAS_PROXIMOS && x.pagamento && !state.lances.get(v.id)?.has(x.numero); });
     if (!p) return;
     antecipados.push({ v, p, antecipada: true });
   });
