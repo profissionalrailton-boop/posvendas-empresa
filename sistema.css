@@ -1815,3 +1815,41 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 /* Pipeline: enviar lead para outro vendedor (sql/074) */
 .pp-enviar { background: var(--surface-2, transparent); border: 1px solid var(--border); color: var(--text); }
 .pp-enviar:hover { border-color: var(--primary); color: var(--primary); }
+
+/* ---------- Negócios › Reunião individual (individual.js) ---------- */
+.ri-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+.ri-select { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 600; min-width: 200px; }
+.ri-segs { display: inline-flex; padding: 4px; gap: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.ri-seg { border: 0; background: transparent; color: var(--text-muted); font-size: 12.5px; font-weight: 700; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.ri-seg.ativo { background: var(--primary); color: #fff; }
+.ri-cab { display: flex; align-items: center; gap: 14px; margin: 4px 0 6px; }
+.ri-foto { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); }
+.ri-foto-vazia { display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--text); font-size: 22px; font-weight: 800; }
+.ri-nome { font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -0.01em; }
+.ri-comp { margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.ri-comp.ri-bom { color: var(--success); }
+.ri-comp.ri-ruim { color: var(--danger); }
+.ri-linhas { display: flex; flex-direction: column; margin-top: 8px; }
+.ri-linha { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border-soft); font-size: 13px; color: var(--text-muted); }
+.ri-linha:first-child { border-top: 0; }
+.ri-linha b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ri-meta-trilho { margin-top: 12px; }
+.ri-funil { display: flex; flex-direction: column; gap: 10px; }
+.ri-funil-linha { display: grid; grid-template-columns: minmax(140px, 22%) 1fr 48px 44px 92px; align-items: center; gap: 10px; font-size: 13px; color: var(--text); }
+.ri-funil-linha b { text-align: right; font-variant-numeric: tabular-nums; }
+.ri-funil-trilho { height: 14px; }
+.ri-funil-conv { color: var(--primary); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ri-funil-med { color: var(--text-muted); font-size: 12px; text-align: right; }
+.ri-tabela-box { overflow-x: auto; padding: 6px 8px; }
+.ri-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ri-tabela th { text-align: right; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 8px 10px; white-space: nowrap; }
+.ri-tabela td { text-align: right; padding: 9px 10px; border-top: 1px solid var(--border-soft); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ri-tabela th:first-child, .ri-tabela td:first-child { text-align: left; }
+.ri-tabela tbody tr { cursor: pointer; }
+.ri-tabela tbody tr:hover td { background: var(--surface-2); }
+.ri-tabela tr.ri-eu td { background: rgba(139, 92, 246, 0.14); font-weight: 700; }
+@media (max-width: 860px) {
+  .ri-filtros { justify-content: flex-start; }
+  .ri-funil-linha { grid-template-columns: 110px 1fr 40px 40px; }
+  .ri-funil-med { display: none; }
+}

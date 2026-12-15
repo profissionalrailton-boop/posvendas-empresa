@@ -61,6 +61,8 @@ const GRUPOS = [
       // Meus atendimentos (atendimentos.js): vendedor vê os dele; supervisor, a equipe; diretoria, todos (sql/025)
       { aba: "meusatendimentos", label: "Meus atendimentos", exige: "atendimentos", container: "sx-meus-atendimentos", carregar: () => carregarMeusAtendimentos() },
       { aba: "relatorio-semanal", label: "Relatório semanal", exige: "gestao", container: "sx-relatorio", carregar: () => carregarRelatorio() },
+      // Reunião individual (individual.js): todos os números de um vendedor no mês/quinzena x média da equipe (sql/079)
+      { aba: "individual", label: "Reunião individual", exige: "gestao", container: "sx-individual", carregar: () => carregarIndividual() },
     ],
   },
   {
