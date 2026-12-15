@@ -100,6 +100,9 @@ function desenharIndividual(raiz) {
     ]),
   ]));
 
+  // ---------- assuntos para a reunião (IA) ----------
+  raiz.appendChild(riIaCaixa(v.vendedor));
+
   // ---------- helpers de cartão ----------
   // compara com a média: ▲ acima, ▼ abaixo (menorMelhor inverte a cor, ex.: tempo de 1º contato)
   const comp = (valor, med, fmt = (n) => riFmtNum(n, 1), menorMelhor = false) => {
@@ -291,4 +294,85 @@ function riJuntarOrigens(obj) {
     out[nome] = (out[nome] || 0) + n;
   });
   return out;
+}
+
+// ---------- Assuntos para a reunião (IA) — sql/080 + n8n "Sistema Infinity - Reunião individual (IA)" ----------
+const RI_IA_WEBHOOK = "https://n8n.infinitypromvendas.com.br/webhook/reuniao-individual-ia";
+let riIaTimer = null;
+const RI_IA_TIPOS = { elogiar: ["Elogiar", "ri-ia-bom"], melhorar: ["Melhorar", "ri-ia-melhorar"], atencao: ["Atenção", "ri-ia-atencao"] };
+
+function riIaCaixa(vendedor) {
+  const box = el("div", { class: "px-card ri-ia" }, el("div", { class: "px-carregando" }, "Procurando análise salva…"));
+  riIaCarregar(box, vendedor);
+  return box;
+}
+async function riIaCarregar(box, vendedor) {
+  clearTimeout(riIaTimer);
+  const [ini, fim] = riPeriodo();
+  const { data, error } = await sb.from("reuniao_ia").select("id, status, resumo, pontos, erro, criado_em, pronta_em")
+    .eq("vendedor", vendedor).eq("ini", ini).eq("fim", fim).order("criado_em", { ascending: false }).limit(1);
+  if (!box.isConnected) return; // trocou de vendedor ou período: essa caixa saiu da tela
+  riIaDesenhar(box, vendedor, error ? { status: "erro", erro: error.message } : (data && data[0]) || null);
+}
+async function riIaGerar(box, vendedor) {
+  const [ini, fim] = riPeriodo();
+  riIaDesenhar(box, vendedor, { status: "pendente" });
+  const { data: id, error } = await sb.rpc("reuniao_ia_pedir", { p_vendedor: vendedor, p_ini: ini, p_fim: fim });
+  if (error) { riIaDesenhar(box, vendedor, { status: "erro", erro: error.message }); return; }
+  try {
+    await fetch(RI_IA_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+  } catch (e) { /* o pedido fica salvo; a próxima checagem mostra o resultado */ }
+  riIaCarregar(box, vendedor);
+}
+function riIaTexto(a) {
+  const p = a.pontos || {};
+  const linhas = ["Resumo: " + (a.resumo || ""), ""];
+  (p.itens || []).forEach((x, i) => {
+    linhas.push(`${i + 1}. [${(RI_IA_TIPOS[x.tipo] || ["Ponto"])[0]}] ${x.titulo}`);
+    if (x.dados) linhas.push("   Números: " + x.dados);
+    if (x.como_abordar) linhas.push("   Como abordar: " + x.como_abordar);
+  });
+  if ((p.combinados || []).length) { linhas.push("", "Combinados:"); p.combinados.forEach((c) => linhas.push("- " + c)); }
+  return linhas.join("\n");
+}
+function riIaDesenhar(box, vendedor, a) {
+  if (riVendedor !== vendedor) return;
+  box.innerHTML = "";
+  const gerando = a && (a.status === "pendente" || a.status === "processando");
+  const btGerar = el("button", { type: "button", class: "btn btn-primary btn-sm", disabled: gerando ? "" : null, onclick: () => riIaGerar(box, vendedor) },
+    gerando ? "Gerando…" : a && a.status === "pronta" ? "↻ Gerar de novo" : "✨ Gerar assuntos com IA");
+  const acoes = [btGerar];
+  if (a && a.status === "pronta") {
+    acoes.unshift(el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: async () => {
+      try { await navigator.clipboard.writeText(riIaTexto(a)); showToast("Assuntos copiados."); } catch (e) { showToast("Não foi possível copiar."); }
+    } }, "Copiar"));
+  }
+  box.appendChild(el("div", { class: "ri-ia-topo" }, [
+    el("div", {}, [el("div", { class: "px-titulo" }, "✨ Assuntos para a reunião"),
+      el("div", { class: "px-sub" }, "A IA lê os números deste período, compara com a equipe e sugere o que conversar com o vendedor.")]),
+    el("div", { class: "ri-ia-acoes" }, acoes),
+  ]));
+  if (!a) { box.appendChild(el("div", { class: "px-vazio" }, "Ainda não foi gerado para este vendedor e período.")); return; }
+  if (gerando) {
+    box.appendChild(el("div", { class: "px-carregando" }, "Analisando os números… leva cerca de 30 segundos."));
+    riIaTimer = setTimeout(() => riIaCarregar(box, vendedor), 4000);
+    return;
+  }
+  if (a.status === "erro") { box.appendChild(el("div", { class: "ri-ia-erro" }, "Não deu certo: " + (a.erro || "erro desconhecido") + " Tente gerar de novo.")); return; }
+  const p = a.pontos || {};
+  box.appendChild(el("p", { class: "ri-ia-resumo" }, a.resumo || ""));
+  box.appendChild(el("div", { class: "ri-ia-pontos" }, (p.itens || []).map((x) => {
+    const [rot, cls] = RI_IA_TIPOS[x.tipo] || RI_IA_TIPOS.atencao;
+    return el("div", { class: "ri-ia-ponto " + cls }, [
+      el("div", { class: "ri-ia-ponto-cab" }, [el("span", { class: "ri-ia-tag" }, rot), el("b", {}, x.titulo)]),
+      x.dados ? el("div", { class: "ri-ia-dados" }, "📊 " + x.dados) : null,
+      x.como_abordar ? el("div", { class: "ri-ia-abordar" }, "💬 " + x.como_abordar) : null,
+    ]);
+  })));
+  if ((p.combinados || []).length) {
+    box.appendChild(el("div", { class: "ri-ia-combinados" }, [el("div", { class: "px-titulo" }, "Combinados sugeridos até a próxima reunião"),
+      el("ul", {}, p.combinados.map((c) => el("li", {}, c)))]));
+  }
+  const quando = new Date(a.pronta_em || a.criado_em);
+  box.appendChild(el("div", { class: "px-sub ri-ia-rodape" }, `Gerado em ${quando.toLocaleDateString("pt-BR")} às ${quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} com os números daquele momento. Sugestão da IA: confira antes de usar.`));
 }

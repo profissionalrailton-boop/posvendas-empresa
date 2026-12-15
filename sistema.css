@@ -1853,3 +1853,21 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
   .ri-funil-linha { grid-template-columns: 110px 1fr 40px 40px; }
   .ri-funil-med { display: none; }
 }
+/* Reunião individual › assuntos gerados pela IA */
+.ri-ia { margin-top: 18px; border-color: rgba(139, 92, 246, 0.35); background: linear-gradient(135deg, rgba(139, 92, 246, 0.10), rgba(34, 211, 238, 0.04)), var(--surface); }
+.ri-ia-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.ri-ia-acoes { display: flex; gap: 8px; }
+.ri-ia-resumo { margin: 14px 0 4px; font-size: 14px; line-height: 1.55; color: var(--text); }
+.ri-ia-pontos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 12px; }
+.ri-ia-ponto { border: 1px solid var(--border); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text); }
+.ri-ia-ponto-cab { display: flex; align-items: center; gap: 8px; }
+.ri-ia-tag { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 999px; }
+.ri-ia-bom { border-left-color: var(--success); } .ri-ia-bom .ri-ia-tag { background: rgba(52, 211, 153, 0.16); color: var(--success); }
+.ri-ia-melhorar { border-left-color: var(--warning); } .ri-ia-melhorar .ri-ia-tag { background: rgba(251, 191, 36, 0.16); color: var(--warning); }
+.ri-ia-atencao { border-left-color: var(--danger); } .ri-ia-atencao .ri-ia-tag { background: rgba(248, 113, 113, 0.16); color: var(--danger); }
+.ri-ia-dados { color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
+.ri-ia-abordar { line-height: 1.45; }
+.ri-ia-combinados { margin-top: 14px; }
+.ri-ia-combinados ul { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; color: var(--text); line-height: 1.6; }
+.ri-ia-erro { margin-top: 12px; color: var(--danger); font-size: 13px; }
+.ri-ia-rodape { margin-top: 12px; }
