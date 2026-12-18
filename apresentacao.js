@@ -637,32 +637,24 @@ function preparacao() {
 // Corrige/ajusta o que veio do Radar (ou monta uma proposta do zero) antes de apresentar.
 // Só muda ap.dados nesta tela — nada é salvo no Radar nem no banco.
 const AP_CAMPOS = [
-  { secao: "Proposta" },
-  { k: "administradora", r: "Administradora", tipo: "lista", opcoes: Object.keys(AP_MARCAS) },
-  { k: "grupo", r: "Grupo", tipo: "texto" },
-  { k: "plano", r: "Plano", tipo: "texto" },
-  { k: "tabela", r: "Tabela", tipo: "texto", dica: "Com “Parcelinha” no nome aparece o modo investimento" },
-  { k: "tipo_bem", r: "Tipo do bem", tipo: "texto" },
-  { k: "credito", r: "Crédito (R$)", tipo: "dinheiro" },
-  { k: "prazo", r: "Prazo (meses)", tipo: "inteiro" },
-  { secao: "Parcelas" },
-  { k: "primeira_parcela", r: "1ª parcela (R$)", tipo: "dinheiro" },
-  { k: "entrada_total", r: "Para começar / entrada (R$)", tipo: "dinheiro" },
-  { k: "demais_parcelas", r: "Demais parcelas (R$)", tipo: "dinheiro" },
-  { k: "pos.parcela", r: "Parcela pós-contemplação (R$)", tipo: "dinheiro" },
-  { k: "pos.credito", r: "Crédito pós-contemplação (R$)", tipo: "dinheiro" },
-  { k: "pos.prazo", r: "Prazo pós-contemplação (meses)", tipo: "inteiro" },
   { secao: "Grupo" },
-  { k: "participantes", r: "Participantes", tipo: "inteiro", dica: "Embracon: total de vagas do grupo (as livres são descontadas)" },
-  { k: "vagas", r: "Vagas livres", tipo: "inteiro" },
-  { k: "contemplados", r: "Contemplados por sorteio/mês", tipo: "inteiro" },
-  { k: "contemplados_lance_fixo", r: "Contemplados lance fixo/mês", tipo: "inteiro" },
-  { k: "contemplados_lance_livre", r: "Contemplados lance livre/mês", tipo: "inteiro" },
-  { k: "media_lance", r: "Média de lance (%)", tipo: "numero" },
-  { k: "data_assembleia", r: "Próxima assembleia", tipo: "data" },
+  { k: "grupo", r: "Grupo", tipo: "texto" },
+  { k: "tipo_bem", r: "Tipo do bem", tipo: "texto" },
+  { k: "cont.total", r: "Contemplados por mês", tipo: "inteiro", dica: "Total: sorteio + lances" },
+  { secao: "Valores da proposta" },
+  { k: "credito", r: "Carta de crédito total (R$)", tipo: "dinheiro" },
+  { k: "entrada_total", r: "Entrada (R$)", tipo: "dinheiro" },
+  { k: "demais_parcelas", r: "Parcelas (R$)", tipo: "dinheiro" },
+  { k: "pos.credito", r: "Crédito pós-contemplação (R$)", tipo: "dinheiro" },
+  { k: "pos.parcela", r: "Parcela pós-contemplação (R$)", tipo: "dinheiro" },
 ];
-function apLerCampo(d, k) { return k.startsWith("pos.") ? (d.pos_contemplacao || {})[k.slice(4)] : d[k]; }
+// contemplados: o Radar manda em 3 partes (sorteio, lance fixo, lance livre); aqui o vendedor edita o total
+function apLerCampo(d, k) {
+  if (k === "cont.total") { const p = [apN(d.contemplados), apN(d.contemplados_lance_fixo), apN(d.contemplados_lance_livre)]; return p.some((x) => x !== null) ? p.reduce((t, x) => t + (x || 0), 0) : null; }
+  return k.startsWith("pos.") ? (d.pos_contemplacao || {})[k.slice(4)] : d[k];
+}
 function apGravarCampo(d, k, v) {
+  if (k === "cont.total") { d.contemplados = v; d.contemplados_lance_fixo = null; d.contemplados_lance_livre = null; return; }
   if (k.startsWith("pos.")) d.pos_contemplacao = { ...(d.pos_contemplacao || {}), [k.slice(4)]: v };
   else d[k] = v;
 }
