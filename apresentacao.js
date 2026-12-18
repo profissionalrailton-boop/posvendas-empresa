@@ -35,7 +35,7 @@ const AP_EXEMPLO = {
   media_lance: 41, pos_contemplacao: { credito: 150000, parcela: 1770, prazo: 160 },
 };
 
-const ap = { dados: null, cliente: "", objetivo: "sonho", tela: 0, passo: 0, telas: [], apresentando: false, exemplo: false };
+const ap = { dados: null, cliente: "", objetivo: "sonho", tela: 0, passo: 0, telas: [], apresentando: false, exemplo: false, editando: false, editado: false };
 
 // ---------- utilidades ----------
 const apBrl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -583,7 +583,10 @@ function semDados() {
   return el("div", { class: "ap-prep" }, [
     el("h1", {}, "Apresentação para o cliente"),
     el("p", { class: "px-secao-sub" }, "Abra no Radar a proposta escolhida, clique em Iniciar contrato e depois em Apresentação: os dados reais do grupo chegam aqui."),
-    el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => receberApresentacao(AP_EXEMPLO, { exemplo: true }) }, "Ver com dados de exemplo"),
+    el("div", { class: "ap-edit-acoes" }, [
+      el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => { receberApresentacao({ administradora: "Embracon" }); ap.editando = true; carregarApresentacao(); } }, "✏️ Preencher os dados à mão"),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => receberApresentacao(AP_EXEMPLO, { exemplo: true }) }, "Ver com dados de exemplo"),
+    ]),
   ]);
 }
 
@@ -599,7 +602,7 @@ function preparacao() {
   const dado = (r, v) => el("div", { class: "ap-dado" }, [el("span", {}, r), el("strong", {}, v ?? "—")]);
   return el("div", { class: "ap-prep" }, [
     el("div", { class: "px-topo" }, [
-      el("div", {}, [el("h1", {}, "Apresentação para o cliente"), el("p", { class: "px-secao-sub" }, ap.exemplo ? "Dados de EXEMPLO — abra pelo Radar para usar os dados reais." : `Proposta recebida do Radar · ${m.completo}`)]),
+      el("div", {}, [el("h1", {}, "Apresentação para o cliente"), el("p", { class: "px-secao-sub" }, ap.editado ? `Dados ajustados pelo vendedor · ${m.completo}` : ap.exemplo ? "Dados de EXEMPLO — edite ou abra pelo Radar para usar os dados reais." : `Proposta recebida do Radar · ${m.completo}`)]),
     ]),
     el("div", { class: "ap-prep-grid" }, [
       el("div", { class: "px-card" }, [
@@ -610,8 +613,11 @@ function preparacao() {
         el("button", { type: "button", class: "btn btn-primary ap-iniciar", onclick: iniciarApresentacao }, modoInvestimento() ? "▶ Iniciar apresentação de investimento" : "▶ Iniciar apresentação"),
         el("p", { class: "px-sub" }, "Avance com clique, seta → ou espaço. Volte com a seta ←. Esc sai."),
       ]),
-      el("div", { class: "px-card" }, [
-        el("div", { class: "px-titulo" }, "Dados da proposta"),
+      ap.editando ? edicaoDados() : el("div", { class: "px-card" }, [
+        el("div", { class: "ap-dados-topo" }, [
+          el("div", { class: "px-titulo" }, "Dados da proposta"),
+          el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { ap.editando = true; carregarApresentacao(); } }, "✏️ Editar dados"),
+        ]),
         el("div", { class: "ap-dados" }, [
           dado("Grupo", d.grupo), dado("Plano", d.plano),
           dado("Crédito", c.credito ? apBrl.format(c.credito) : null),
@@ -623,6 +629,87 @@ function preparacao() {
           dado("Próxima assembleia", c.assembleia ? apDataBR(c.assembleia) : null), dado(`Lance embutido (${m.nome})`, `${m.lancePct}%`),
         ]),
       ]),
+    ]),
+  ]);
+}
+
+// ---------- edição dos dados pelo vendedor ----------
+// Corrige/ajusta o que veio do Radar (ou monta uma proposta do zero) antes de apresentar.
+// Só muda ap.dados nesta tela — nada é salvo no Radar nem no banco.
+const AP_CAMPOS = [
+  { secao: "Proposta" },
+  { k: "administradora", r: "Administradora", tipo: "lista", opcoes: Object.keys(AP_MARCAS) },
+  { k: "grupo", r: "Grupo", tipo: "texto" },
+  { k: "plano", r: "Plano", tipo: "texto" },
+  { k: "tabela", r: "Tabela", tipo: "texto", dica: "Com “Parcelinha” no nome aparece o modo investimento" },
+  { k: "tipo_bem", r: "Tipo do bem", tipo: "texto" },
+  { k: "credito", r: "Crédito (R$)", tipo: "dinheiro" },
+  { k: "prazo", r: "Prazo (meses)", tipo: "inteiro" },
+  { secao: "Parcelas" },
+  { k: "primeira_parcela", r: "1ª parcela (R$)", tipo: "dinheiro" },
+  { k: "entrada_total", r: "Para começar / entrada (R$)", tipo: "dinheiro" },
+  { k: "demais_parcelas", r: "Demais parcelas (R$)", tipo: "dinheiro" },
+  { k: "pos.parcela", r: "Parcela pós-contemplação (R$)", tipo: "dinheiro" },
+  { k: "pos.credito", r: "Crédito pós-contemplação (R$)", tipo: "dinheiro" },
+  { k: "pos.prazo", r: "Prazo pós-contemplação (meses)", tipo: "inteiro" },
+  { secao: "Grupo" },
+  { k: "participantes", r: "Participantes", tipo: "inteiro", dica: "Embracon: total de vagas do grupo (as livres são descontadas)" },
+  { k: "vagas", r: "Vagas livres", tipo: "inteiro" },
+  { k: "contemplados", r: "Contemplados por sorteio/mês", tipo: "inteiro" },
+  { k: "contemplados_lance_fixo", r: "Contemplados lance fixo/mês", tipo: "inteiro" },
+  { k: "contemplados_lance_livre", r: "Contemplados lance livre/mês", tipo: "inteiro" },
+  { k: "media_lance", r: "Média de lance (%)", tipo: "numero" },
+  { k: "data_assembleia", r: "Próxima assembleia", tipo: "data" },
+];
+function apLerCampo(d, k) { return k.startsWith("pos.") ? (d.pos_contemplacao || {})[k.slice(4)] : d[k]; }
+function apGravarCampo(d, k, v) {
+  if (k.startsWith("pos.")) d.pos_contemplacao = { ...(d.pos_contemplacao || {}), [k.slice(4)]: v };
+  else d[k] = v;
+}
+function edicaoDados() {
+  const rascunho = JSON.parse(JSON.stringify(ap.dados || {}));
+  const dataISO = (v) => { const dt = apData(v); return dt ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}` : ""; };
+  const campos = AP_CAMPOS.map((c) => {
+    if (c.secao) return el("div", { class: "ap-edit-secao" }, c.secao);
+    const atual = apLerCampo(rascunho, c.k);
+    let input;
+    if (c.tipo === "lista") {
+      input = el("select", { class: "ap-input" }, c.opcoes.map((o) => el("option", { value: o }, o)));
+      input.value = atual || c.opcoes[0];
+    } else if (c.tipo === "data") {
+      input = el("input", { type: "date", class: "ap-input", value: dataISO(atual) });
+    } else if (c.tipo === "texto") {
+      input = el("input", { type: "text", class: "ap-input", value: atual ?? "" });
+    } else {
+      input = el("input", { type: "number", class: "ap-input", min: "0", step: c.tipo === "dinheiro" ? "0.01" : c.tipo === "inteiro" ? "1" : "0.1", value: apN(atual) ?? "", inputmode: "decimal" });
+    }
+    input.addEventListener("change", () => {
+      const s = String(input.value).trim();
+      let v;
+      if (c.tipo === "texto" || c.tipo === "lista") v = s || null;
+      else if (c.tipo === "data") v = s || null;
+      else v = s === "" ? null : Number(s);
+      apGravarCampo(rascunho, c.k, v);
+    });
+    return el("label", { class: "ap-campo" }, [c.r, input, c.dica ? el("small", { class: "px-sub" }, c.dica) : null]);
+  });
+  return el("div", { class: "px-card ap-edit" }, [
+    el("div", { class: "ap-dados-topo" }, [el("div", { class: "px-titulo" }, "Editar dados da proposta")]),
+    el("p", { class: "px-sub" }, "Ajuste o que precisar antes de apresentar. Vale só para esta apresentação — o Radar não muda. Deixe vazio o que não quiser mostrar."),
+    el("div", { class: "ap-edit-grid" }, campos),
+    el("div", { class: "ap-edit-acoes" }, [
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { ap.editando = false; carregarApresentacao(); } }, "Cancelar"),
+      el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => {
+        // o campo que ainda está com o cursor também conta
+        if (document.activeElement && document.activeElement.dispatchEvent) document.activeElement.dispatchEvent(new Event("change"));
+        if (!AP_MARCAS[rascunho.administradora]) rascunho.administradora = "Embracon";
+        const mudouBem = rascunho.tipo_bem !== (ap.dados || {}).tipo_bem;
+        ap.dados = rascunho;
+        if (mudouBem) ap.objetivo = objetivoDoBem(rascunho.tipo_bem);
+        if (!ehParcelinha()) ap.inv.ativo = false;
+        ap.editando = false; ap.editado = true;
+        carregarApresentacao();
+      } }, "Salvar dados"),
     ]),
   ]);
 }
@@ -730,6 +817,7 @@ function receberApresentacao(dados, { exemplo = false } = {}) {
   }
   ap.dados = dados;
   ap.exemplo = exemplo;
+  ap.editando = false; ap.editado = false;
   ap.cliente = dados.cliente ? apNomeBonito(String(dados.cliente)) : "";
   ap.objetivo = objetivoDoBem(dados.tipo_bem);
   ap.inv = { ativo: false, ...AP_INV_PADRAO, cenarios: [...AP_INV_PADRAO.cenarios] };

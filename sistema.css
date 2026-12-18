@@ -1871,3 +1871,10 @@ button.rp-pend:hover { background: rgba(245, 158, 11, 0.28); }
 .ri-ia-combinados ul { margin: 8px 0 0; padding-left: 20px; font-size: 13.5px; color: var(--text); line-height: 1.6; }
 .ri-ia-erro { margin-top: 12px; color: var(--danger); font-size: 13px; }
 .ri-ia-rodape { margin-top: 12px; }
+/* Apresentação › edição dos dados pelo vendedor */
+.ap-dados-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); column-gap: 12px; }
+.ap-edit-grid .ap-campo { margin-top: 10px; }
+.ap-edit-grid .ap-campo small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ap-edit-secao { grid-column: 1 / -1; margin-top: 16px; padding-bottom: 4px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 700; color: var(--text); }
+.ap-edit-acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
