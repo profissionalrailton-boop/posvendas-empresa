@@ -445,6 +445,8 @@ function ppFormCard(x, aoSalvar) {
   const genero = el("select", { class: "ap-input" }, ["", "Feminino", "Masculino", "Outro"].map((g) => el("option", { value: g }, g || "—")));
   genero.value = c.genero || "";
   const origem = campo("text", c.origem, { maxlength: "60", placeholder: "Tráfego, indicação…" });
+  // "Origem" = de qual anúncio o lead veio (coluna anuncio, sql/082); a coluna origem antiga aparece como "Canal"
+  const anuncio = campo("text", c.anuncio, { maxlength: "200", placeholder: "Nome do anúncio / campanha" });
   const erro = el("div", { class: "auth-error hidden" });
 
   const etqSel = new Set(novo ? [] : [...(pp.cardEtiq.get(c.id) || [])]);
@@ -468,6 +470,7 @@ function ppFormCard(x, aoSalvar) {
       el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Etapa"), etapa]),
       el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Reunião"), reuniao]),
     ]),
+    el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Origem"), anuncio]),
     el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Etiquetas"), etqBox]),
     el("details", { class: "pp-mais", open: c.email || c.cidade || c.genero ? "" : null }, [
       el("summary", {}, "Mais informações"),
@@ -476,7 +479,7 @@ function ppFormCard(x, aoSalvar) {
         el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Cidade"), cidade]),
         el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Estado"), estado]),
         el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Gênero"), genero]),
-        el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Origem"), origem]),
+        el("div", { class: "field" }, [el("label", { class: "atd-rot" }, "Canal"), origem]),
       ]),
     ]),
     erro, salvar,
@@ -493,7 +496,7 @@ function ppFormCard(x, aoSalvar) {
       nome: nome.value.trim(), telefone: ppTelDigitos(tel.value) || null, tipo_bem: tipo.value || null, valor_credito: v,
       vendedor: vend.value || null, etapa: etapa.value, reuniao_em: ppDeLocal(reuniao.value),
       email: email.value.trim() || null, cidade: cidade.value.trim() || null, estado: estado.value.trim().toUpperCase() || null,
-      genero: genero.value || null, origem: origem.value.trim() || null,
+      genero: genero.value || null, origem: origem.value.trim() || null, anuncio: anuncio.value.trim() || null,
     };
     if (novo || dados.etapa !== c.etapa) dados.posicao = Date.now() / 1000;
     salvar.disabled = true;
