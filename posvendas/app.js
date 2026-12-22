@@ -960,16 +960,25 @@ function pagasNoMes(v) {
   return [...(state.pagamentos.get(v.id) || new Map()).values()].filter((p) => p.pago_em.slice(0, 7) === mes);
 }
 // Comissão do pós-vendas: só algumas parcelas pagas entram.
-//   Parcelinha → até a 8ª parcela · Âncora → 2ª e 3ª parcelas · demais → não entram
+//   Parcelinha → até a 8ª parcela · Âncora → 2ª e 3ª parcelas · Embracon Estendido/Select até 15/12 → as do mapa · demais → não entram
 // (a 1ª já chega paga do administrativo, então a cobrança do pós começa na 2ª)
 // Parcelinha segue o mesmo critério do mapa de comissão do administrativo (flag ou tabela "parcelinha").
 function ehParcelinha(v) {
   const t = (v.tabela || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return !!v.parcelinha || t.includes("parcelinha");
 }
+// Embracon Estendido / Select vendidos até 15/12/2026 sem antecipar: as parcelas que o mapa de comissão paga
+// (Estendido 2ª–6ª · Select 2ª, 3ª, 4ª e 8ª) são cobradas pelo pós-vendas → entram. As embutidas (antecipadas) não.
+const PV_EMBRACON_ANTIGA = { estendido: [2, 3, 4, 5, 6], select: [2, 3, 4, 8] };
 function parcelaComissionada(v, numero) {
   if (ehParcelinha(v)) return numero <= 8;
   if (v.administradora === "Âncora") return numero === 2 || numero === 3;
+  if (v.administradora === "Embracon" && v.data_venda && String(v.data_venda).slice(0, 10) < "2026-12-16") {
+    const t = (v.tabela || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const lista = t.includes("select") ? PV_EMBRACON_ANTIGA.select : t.includes("estendid") ? PV_EMBRACON_ANTIGA.estendido : null;
+    const emb = v.parcela_antecipada ? Math.max(0, Math.round(Number(v.meses_antecipados) || 0)) : 0;
+    return !!lista && lista.includes(numero) && numero > 1 + emb;
+  }
   return false;
 }
 // parcelas pagas no mês que entram no filtro de comissão escolhido ("" = todas)
