@@ -311,7 +311,7 @@ function ddPainelPrevisao(x, raiz, recarregar = carregarDocumentacoes) {
         salvar(data.value, false, `Previsão marcada para ${ddDiaMes(data.value)}.`);
       } }, "Salvar data"),
       el("button", { type: "button", class: "btn btn-secondary btn-sm dd-prev-desistiu", disabled: x.desistiu ? "disabled" : null,
-        onclick: () => salvar(null, true, `${x.cliente || "Cliente"} marcado como desistência.`) }, "🚫 Cliente desistiu"),
+        onclick: () => ddModalDesistiu(x, recarregar) }, "🚫 Cliente desistiu"),
       el("button", { type: "button", class: "btn btn-secondary btn-sm dd-prev-entrada" + (x.entrada ? " ligado" : ""), "aria-pressed": String(!!x.entrada),
         onclick: async () => {
           painel.querySelectorAll("button, input").forEach((b) => (b.disabled = true));
@@ -329,6 +329,32 @@ function ddPainelPrevisao(x, raiz, recarregar = carregarDocumentacoes) {
     x.previsao_em ? el("small", { class: "dd-prev-quando" }, `Marcado em ${dcDataHora(x.previsao_em)}`) : null,
   ]);
   return painel;
+}
+
+// ---------- cliente desistiu → marca a documentação e o card do Pipeline como perdido, com o motivo (sql/085) ----------
+function ddModalDesistiu(x, recarregar = carregarDocumentacoes) {
+  const motivos = typeof PIPE_MOTIVOS !== "undefined" ? PIPE_MOTIVOS : ["Sem entrada", "Não quer consórcio", "Quer à vista", "Já comprou", "Outro"];
+  let motivo = null;
+  const grade = el("div", { class: "pp-motivos" });
+  const pintar = () => {
+    grade.innerHTML = "";
+    motivos.forEach((m) => grade.appendChild(el("button", { type: "button", class: "pp-motivo" + (motivo === m ? " sel" : ""), "aria-pressed": String(motivo === m), onclick: () => { motivo = m; pintar(); } }, m)));
+  };
+  pintar();
+  const obs = el("textarea", { class: "ap-input", rows: "2", maxlength: "500", placeholder: "Detalhe (opcional)" });
+  const erro = el("div", { class: "auth-error hidden" });
+  const ok = el("button", { type: "button", class: "btn btn-primary btn-block" }, "🚫 Confirmar desistência");
+  const fechar = dcModal(`Cliente desistiu: ${x.cliente || "cliente"}`, "Por que o cliente desistiu? O card dele no Pipeline vai para Perdido com esse motivo.", [el("div", { class: "field" }, [grade]), el("div", { class: "field" }, [obs]), erro, ok]);
+  ok.addEventListener("click", async () => {
+    if (!motivo) { erro.textContent = "Escolha o motivo."; erro.classList.remove("hidden"); return; }
+    ok.disabled = true;
+    const { data, error } = await sb.rpc("doc_desistiu", { p_id: x.id, p_motivo: motivo, p_obs: obs.value.trim() || null });
+    if (error) { ok.disabled = false; erro.textContent = "Não foi possível salvar: " + error.message; erro.classList.remove("hidden"); return; }
+    fechar();
+    ddPrevAberta = null; ddAcaoLocal = Date.now();
+    showToast(`${x.cliente || "Cliente"} marcado como desistência${data ? " e perdido no Pipeline" : " (sem card aberto no Pipeline)"}.`);
+    recarregar();
+  });
 }
 
 // ---------- comentários do card do cliente no Pipeline (sql/059: card ligado à documentação ou mesmo telefone) ----------
